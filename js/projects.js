@@ -1,0 +1,147 @@
+// Projects (gallery) screen.
+
+import { sizeDialog, MAX_SIDE } from './canvas.js';
+import { store } from './store.js';
+import { BRUSHES } from './brushes.js';
+import { $, $$, toast, modal, showMenu, relTime, esc } from './ui.js';
+
+export const PRESETS = {
+  square: { name: 'Square', w: 2048, h: 2048 },
+  a4: { name: 'A4', w: 2480, h: 3508 },
+  post: { name: 'IG Post', w: 1080, h: 1350 },
+  story: { name: 'IG Story', w: 1080, h: 1920 },
+};
+
+export class Projects {
+  constructor(app) {
+    this.app = app; this.view = 'grid'; this.query = ''; this.section = 'projects'; this.urls = [];
+    $('#btn-new').setAttribute('data-menu-anchor', '');
+    $('#btn-new').onclick = () => { const m = $('#new-menu'); m.hidden = !m.hidden; };
+    document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.new-wrap')) $('#new-menu').hidden = true; });
+    $$('#new-menu [data-preset]').forEach((b) => b.addEventListener('click', () => { $('#new-menu').hidden = true; this.create(b.dataset.preset); }));
+    $('#new-menu [data-import-project]').addEventListener('click', () => { $('#new-menu').hidden = true; $('#file-project').click(); });
+    $('#file-project').addEventListener('change', async (ev) => {
+      const f = ev.target.files[0]; ev.target.value = ''; if (!f) return;
+      try { const { importProject } = await import('./exporters.js'); const p = await importProject(f); toast(`Opened “${p.name}”`); this.app.openProject(p.id); }
+      catch (err) { console.error(err); toast(err.message || 'Could not open that file'); }
+    });
+    $$('#view-toggle button').forEach((b) => b.addEventListener('click', () => {
+      this.view = b.dataset.view; $$('#view-toggle button').forEach((x) => x.classList.toggle('active', x === b)); this.render();
+    }));
+    $('#search').addEventListener('input', (e) => { this.query = e.target.value.trim().toLowerCase(); this.render(); });
+    $('#search-wrap').addEventListener('click', () => $('#search').focus());
+    $('#see-all').onclick = () => this.nav('recent');
+    $('#btn-proj-more').setAttribute('data-menu-anchor', '');
+    $('#btn-proj-more').onclick = (e) => showMenu($('#more-menu'), [
+      { label: 'Sort: Recently edited', check: true },
+      { label: 'Settings', action: () => this.nav('settings') },
+    ], e.currentTarget);
+    $$('.nav-item').forEach((b) => b.addEventListener('click', () => this.nav(b.dataset.nav)));
+  }
+
+  nav(section) {
+    this.section = section;
+    $$('.nav-item').forEach((b) => b.classList.toggle('active', b.dataset.nav === section));
+    $('#projects-title').textContent = { projects: 'Projects', recent: 'Recent', templates: 'Templates', brushes: 'Brushes', assets: 'Assets', settings: 'Settings' }[section];
+    this.render();
+  }
+
+  async render() {
+    const body = $('#projects-body'), other = $('#settings-body');
+    if (this.section === 'settings') { body.hidden = true; other.hidden = false; return this.renderSettings(other); }
+    if (this.section === 'templates') { body.hidden = true; other.hidden = false; return this.renderTemplates(other); }
+    if (this.section === 'brushes') { body.hidden = true; other.hidden = false; return this.renderBrushes(other); }
+    if (this.section === 'assets') { body.hidden = true; other.hidden = false; other.innerHTML = '<p class="empty">Imported images and saved palettes will appear here.</p>'; return; }
+    body.hidden = false; other.hidden = true;
+
+    this.urls.forEach(URL.revokeObjectURL); this.urls = [];
+    let list = await store.listProjects();
+    if (this.query) list = list.filter((p) => p.name.toLowerCase().includes(this.query));
+    const recentRow = $('#recent-row'), grid = $('#proj-grid');
+    const showRecentRow = this.section === 'projects' && !this.query;
+    recentRow.parentElement.querySelectorAll('.row-head')[0].hidden = !showRecentRow;
+    recentRow.hidden = !showRecentRow;
+    recentRow.innerHTML = ''; grid.innerHTML = '';
+    grid.className = 'proj-grid' + (this.view === 'list' ? ' list' : '');
+    if (showRecentRow) list.slice(0, 4).forEach((p) => recentRow.append(this.card(p)));
+    list.forEach((p) => grid.append(this.card(p)));
+    $('#proj-empty').hidden = list.length > 0;
+  }
+
+  card(p) {
+    const c = document.createElement('div'); c.className = 'card';
+    let src = '';
+    if (p.thumb) { src = URL.createObjectURL(p.thumb); this.urls.push(src); }
+    c.innerHTML = `<div class="thumb">${src ? `<img src="${src}" alt="">` : ''}</div>
+      <div class="meta"><div><b>${esc(p.name)}</b><small>${relTime(p.updated)}</small></div>
+      <button class="del" data-menu-anchor aria-label="Project options"><svg><use href="#i-more"/></svg></button></div>`;
+    c.addEventListener('click', (e) => { if (!e.target.closest('.del')) this.app.openProject(p.id); });
+    c.querySelector('.del').onclick = (e) => {
+      e.stopPropagation();
+      showMenu($('#more-menu'), [
+        { header: `${p.w} × ${p.h}` },
+        { label: 'Open', action: () => this.app.openProject(p.id) },
+        { label: 'Rename', action: () => this.rename(p) },
+        { label: 'Delete', danger: true, action: () => this.remove(p) },
+      ], e.currentTarget);
+    };
+    return c;
+  }
+
+  async rename(p) {
+    const { promptText } = await import('./editor.js');
+    const n = await promptText('Rename Project', p.name);
+    if (n) { p.name = n; await store.putProject(p); this.render(); }
+  }
+
+  async remove(p) {
+    const ok = await modal(`<h2>Delete “${esc(p.name)}”?</h2><p>This permanently removes the artwork and its history from this iPad. It can’t be undone.</p>
+      <div class="actions"><button class="btn-secondary" data-close>Cancel</button><button class="btn-primary" data-close="yes" style="background:#ff6b6b;color:#fff">Delete</button></div>`);
+    if (ok !== 'yes') return;
+    await store.deleteProject(p.id); toast('Deleted'); this.render();
+  }
+
+  async create(presetKey) {
+    let preset = PRESETS[presetKey];
+    if (presetKey === 'custom') {
+      await this.app.getEditor?.().catch(() => null); // learn the GPU's real max texture size first
+      const r = await sizeDialog({ title: 'Custom canvas', w: 3000, h: 3000, dpi: 300, maxSide: MAX_SIDE(this.app.maxTex), okLabel: 'Create' });
+      preset = r && { name: 'Custom', w: r.w, h: r.h, dpi: r.dpi };
+      if (!preset) return;
+    }
+    const max = MAX_SIDE(this.app.maxTex);
+    const w = Math.max(16, Math.min(max, Math.round(preset.w))), h = Math.max(16, Math.min(max, Math.round(preset.h)));
+    const all = await store.listProjects();
+    const id = crypto.randomUUID ? crypto.randomUUID() : String(Date.now());
+    const p = { id, name: `Untitled ${all.length + 1}`, w, h, bg: [1, 1, 1, 1], created: Date.now(), updated: Date.now(), layers: [], preset: presetKey, dpi: preset.dpi || 300 };
+    await store.putProject(p);
+    this.app.openProject(id);
+  }
+
+  renderTemplates(el) {
+    el.innerHTML = `<div class="proj-grid" style="margin-top:20px">${Object.entries(PRESETS).map(([k, p]) => `
+      <div class="card" data-k="${k}"><div class="thumb"><span style="background:#fff;border-radius:4px;height:70%;aspect-ratio:${p.w}/${p.h}"></span></div>
+      <div class="meta"><div><b>${p.name}</b><small>${p.w} × ${p.h}</small></div></div></div>`).join('')}</div>`;
+    el.querySelectorAll('[data-k]').forEach((c) => c.onclick = () => this.create(c.dataset.k));
+  }
+
+  renderBrushes(el) {
+    const cats = [...new Set(BRUSHES.map((b) => b.cat))];
+    el.innerHTML = cats.map((c) => `<h2 class="row-title">${c}</h2><div class="settings-list">${BRUSHES.filter((b) => b.cat === c).map((b) =>
+      `<div class="setting"><div><b>${b.name}</b><small>Pressure → size ${Math.round(b.pressureSize * 100)}%, opacity ${Math.round(b.pressureOpacity * 100)}% · tilt ${b.tiltSize ? 'shading' : 'off'}</small></div></div>`).join('')}</div>`).join('');
+  }
+
+  async renderSettings(el) {
+    const cal = await store.get('calibration', null);
+    let usage = '';
+    try { const e = await navigator.storage.estimate(); usage = `${(e.usage / 1048576).toFixed(1)} MB used on this device`; } catch { /* */ }
+    el.innerHTML = `<div class="settings-list">
+      <div class="setting"><div><b>Account</b><small>Sign-in is a placeholder. Everything is stored only on this iPad.</small></div></div>
+      <div class="setting"><div><b>Pressure calibration</b><small>${cal && !cal.skipped ? `Calibrated (curve ${cal.gamma.toFixed(2)})` : 'Not calibrated'} — recalibrate from the editor’s ••• menu</small></div>
+        <button class="btn-secondary" id="reset-cal">Reset</button></div>
+      <div class="setting"><div><b>Storage</b><small>${usage || 'IndexedDB'}</small></div></div>
+      <div class="setting"><div><b>Gestures</b><small>2-finger tap undo · 3-finger tap redo · 4-finger tap hide UI · pinch zoom · twist rotate</small></div></div>
+    </div>`;
+    el.querySelector('#reset-cal').onclick = async () => { await store.set('calibration', null); toast('Calibration will run next time you open a canvas'); this.render(); };
+  }
+}

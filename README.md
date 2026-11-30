@@ -1,0 +1,251 @@
+# Strova
+
+A drawing app in the style of Procreate, built for **Safari on iPad with Apple Pencil**. It's an offline PWA: no install, no build step, no backend. Every drawing stays on the device, in IndexedDB.
+
+## Files
+
+```
+index.html      screens: splash, projects, editor (plus an SVG icon sprite)
+styles.css      dark theme, lime accent #D4F25A, spring animations
+app.js          entry point: routing, service worker registration
+manifest.json   PWA manifest
+sw.js           offline cache (network-first, cache fallback)
+icons/          app icons (SVG + PNG 180/192/512)
+js/gl.js        WebGL2 helpers + shaders (dabs, stroke apply, blend-mode composite, view)
+js/engine.js    document: layers as GPU textures, live stroke, view transform, fill, pick, export
+js/history.js   undo/redo commands (100 steps; strokes store only the changed region)
+js/brushes.js   48 bundled brushes in 9 categories, overrides, stroke builder, input filters
+js/textures.js  procedural brush shapes + tileable grains, imported texture normalising
+js/library.js   Brush Library (categories | brushes) + Brush Settings sheet
+js/brushset.js  .brushset / .brush / image import (zip + binary plist, no libraries)
+js/slider.js    Pointer-Events slider (works with Apple Pencil, finger, mouse)
+js/encoder.worker.js  PNG/JPEG encoding off the main thread for autosave
+js/input.js     Pointer Events: Pencil draws, fingers do gestures, palm rejection, Safari lockdown
+js/store.js     IndexedDB: projects, layer PNGs, recorded strokes, settings
+js/editor.js    editor UI wiring + autosave + pressure calibration
+js/projects.js  gallery, new-project presets, settings
+js/color.js     hue ring + SB square, swatches, recent colors
+js/ui.js        toast / modal / menu helpers
+```
+
+## Run locally
+
+The service worker is network-first with an offline cache fallback. Service workers and `crypto.randomUUID` need `http://localhost` or HTTPS. Opening the file directly with `file://` won't work.
+
+```bash
+python3 -m http.server 8080
+```
+
+Then open <http://localhost:8080> on your Mac.
+
+To test on the iPad over your Wi-Fi network you need HTTPS, because Safari only enables service workers on secure origins. Hosting (below) is the easiest way to get it.
+
+## Hosting (any static host, all free)
+
+Every option just serves the folder as static files.
+
+- **GitHub Pages:** push this folder to a repo, then go to *Settings → Pages → Deploy from branch → main / root*. The URL will be `https://<you>.github.io/<repo>/`.
+- **Netlify:** drag the folder onto <https://app.netlify.com/drop>.
+- **Cloudflare Pages / Vercel:** create a new project from the folder or repo. Leave the build command empty and set the output directory to `/`.
+
+All paths are relative, so the app works from a sub-path such as GitHub Pages.
+
+**When you deploy an update,** bump `VERSION` in `sw.js` (for example `strova-v2`). Installed copies will then pick up the new files on their next launch.
+
+## Add to Home Screen (iPad)
+
+1. Open the hosted URL in **Safari**.
+2. Tap the **Share** button, then **Add to Home Screen**, then **Add**.
+3. Launch Strova from the Home Screen icon. It opens full-screen with no browser bar.
+4. Open the app once while online. After that it works fully offline, including in Airplane Mode.
+
+Tip: the Home Screen app keeps its own storage, separate from Safari tabs. Draw in the Home Screen app so your projects are always in one place. The first time you tap Get Started, Strova asks Safari to keep its storage persistent so your data isn't evicted.
+
+## Gestures
+
+| Input | Action |
+|---|---|
+| Apple Pencil | draw with the current tool (pressure + tilt) |
+| 1 finger | gestures only by default; set the finger to paint or erase with the ✏️ button in the zoom pill |
+| 2-finger pinch / drag / twist | zoom / pan / rotate (rotation snaps at 90°) |
+| 2-finger tap | undo |
+| 3-finger tap | redo |
+| 4-finger tap | hide or show all UI |
+| Zoom pill: % | fit canvas to screen |
+| Hold a layer, then drag | reorder layers |
+| Magic Keyboard | ⌘Z / ⇧⌘Z, B brush, E eraser, [ ] size |
+
+## Brushes
+
+- **Library:** tap the library icon in the Brush panel. Categories are on the left and brushes on the right, each with a live stroke preview.
+- **Brush Settings:** tap the selected brush again (or the big stroke preview) to edit spacing, StreamLine, taper, scatter, shape, grain, Pencil pressure/tilt and size limits. Changes are saved; bundled brushes have **Reset**.
+- **Import your own brushes:** tap **+** in the library and pick `.brushset`, `.brush` (Procreate format) or a PNG/JPG to use as a brush shape. Save the file to the Files app first (from AirDrop, Mail or Safari downloads). Shape and grain images are used exactly; settings from the brush file are mapped approximately, so fine-tune them in Brush Settings.
+
+## Phase 1 features
+
+- 15 brushes across Sketch, Inking, Painting, Textures and Effects, each with its own pressure→size/opacity and tilt→size/opacity (shading) curves.
+- Pressure calibration on first run; you can redo it from **••• → Calibrate pressure**.
+- Layers: add, delete, duplicate, hide, opacity, blend mode, reorder, merge down, clear.
+- 100 undo steps, covering both strokes and layer operations.
+- Grayscale value check and horizontal canvas flip, both in the ••• menu.
+- Fill (with tolerance and edge growth), shapes (line, rect, ellipse), text (Latin and বাংলা), image import, eyedropper.
+- PNG/JPG export through the iPad share sheet, with a download fallback.
+- Autosave after every stroke: dirty layers are saved as PNGs, plus a project thumbnail.
+- **Stroke recording.** Every stroke is stored in the `strokes` store with its tool, brush, color, size, seed and all points (`x, y, pressure, altitude, azimuth, dt`). The brush RNG is seeded, so a replay is deterministic.
+
+## Extension points
+
+| Feature | Where to plug in |
+|---|---|
+| Blend modes | `gl.js` `FS_COMPOSITE` + `BLEND_MODES` (7 modes already wired to the layer menu) |
+| StreamLine | `brushes.js` `INPUT_FILTERS` / `smoothingFilter` (basic version already driven by the slider) |
+| QuickShape | `engine.restroke(points)` replaces a live stroke's path; add hold detection in `editor.js` `drawMove` |
+| Selection / transform | `engine.js`: add a selection mask target and multiply it in `applyStroke`; the toolbar buttons already route to `select` / `transform` |
+| Palette from photo | `Palette.setSwatches(hexList)` in `color.js` |
+| Kaleidoscope / symmetry | `engine.dabTransform = (data, count, doc) => ({data, count})` to mirror or rotate dabs |
+| Bangla lettering guide | overlay pass in `engine._draw()` after the composite; the text tool already uses Bangla fonts |
+| Version snapshots | the `snapshots` IndexedDB store + `history.onChange` |
+| Auto watermark | `engine.exportBlob`: draw onto the canvas before `toBlob` |
+| PSD export | `engine.layerImageData(layer)` gives straight-alpha pixels per layer, plus name, opacity and blend |
+| 9:16 Reels timelapse | `store.getStrokes(projectId)` → replay through `Engine.beginStroke/strokePoint/endStroke` into a 1080×1920 frame → `MediaRecorder` |
+| Instagram carousel splitter | `engine.compositeImageData()`, then slice into 1080×1350 tiles |
+
+## Notes
+
+- Canvases are capped at 4096 px per side to keep memory safe in Safari. A4 at 300 dpi (2480×3508) is fine.
+- If the GPU context is lost (rare, under memory pressure), the app reloads and restores from autosave.
+
+## Phase 2 — Milestone 1
+- **Zoom fixed:** pinch zooms exactly around your fingers; a small twist no longer rotates the canvas (twist past ~12° to rotate, snaps to 90°); soft snap at 100%; smooth (no shimmer) when zoomed out, crisp pixels when zoomed in.
+- **Symmetry / Kaleidoscope:** ⋯ menu → Symmetry (Vertical, Horizontal, Quadrant, Radial 2–16 segments).
+- **QuickShape:** finish a stroke and hold the Pencil still ~½ s → snaps to line, circle/ellipse, triangle, rectangle, polygon or polyline. Toggle in ⋯ menu.
+- **Layers:** Alpha Lock, Clipping Mask, Lock (layer ⋯ menu).
+
+## Phase 2 — Milestone 2
+- **Selection:** Select tool → Freehand / Rect / Ellipse, plus All, Invert, Clear. Brushes and the eraser only affect the selected area.
+- **Transform:** Transform tool lifts the layer (or the selection). Drag to move, drag a corner to scale, drag the top handle to rotate (snaps every 45°). Flip H, Flip V, ↻ 90°, Reset, Cancel, Done. Undo while transforming cancels it.
+- **Timelapse:** Share → Timelapse 9:16 / 1:1 / 16:9. Replays your recorded strokes (6–30 s) and ends on the real final artwork. MP4 on Safari, WebM elsewhere. Strokes made before this update replay without symmetry.
+
+## Phase 2 — Milestone 3
+- **Color Studio** (palette icon in the Palette panel, or ⋯ → Color Studio): HEX input, RGB and HSB sliders, harmony (complementary, analogous, triadic, split, tetradic), last 12 colors, saved palettes, **palette from photo** (k-means), import `.swatches` (Procreate) / `.gpl` / `.json`, export `.swatches`.
+- **Tracing Studio** (⋯ → Tracing Studio): multiple reference images above the artwork (never exported). Opacity, scale, rotation, flip, lock, Move (drag with Pencil or finger), Fit; Grayscale, Contrast, Threshold, Lightbox (multiply), hold for before/after; **Extract outline → new editable layer**; adjustable grid. Saved per project.
+
+## Phase 2 — Milestone 4
+- **Layer masks** (layer ⋯ → Add mask; uses the selection if there is one): tap the mask thumbnail to paint on it — white/brush shows, black/eraser hides. Invert, Apply (bake in) or Delete mask. Saved with the project.
+- **Groups:** layer ⋯ → Group, or multi-select → Group. Group row: hide, collapse ▾/▸, opacity, rename, merge, ungroup, delete.
+- **Multi-select:** swipe a layer to the right (or layer ⋯ → Select). Bar: Group, Merge, Hide, Delete.
+- **Reference layer:** layer ⋯ → Reference — the Fill tool uses that layer's lines as borders while filling on the current layer.
+- **Flatten all** (layer ⋯). Everything is undoable.
+- **Fix:** sliders inside menus (layer/group opacity, StreamLine, kaleidoscope segments) had zero width and couldn't be dragged.
+
+## Phase 2 — Milestone 5
+- **Custom canvas:** width/height up to 8192 px (or the GPU limit), DPI, live memory estimate and a per-size layer limit so big canvases don't crash Safari.
+- **Canvas…** (tap the title): Resize (resample), Crop / extend with 9-point anchor, Crop to selection, Rotate 90° left/right, Flip horizontal/vertical, DPI, Background white / current color / transparent (checkerboard). All undoable.
+- **Exports carry DPI** (PNG pHYs, JPEG JFIF). Transparent PNG when the background is transparent; JPEG gets white.
+- **⋯ menu:** Navigator (mini-map, tap/drag to move), Brush cursor (Pencil hover / mouse), Left-handed layout, Focus mode (with an Exit button).
+
+## Phase 2 — Milestone 6
+- **Smudge tool** (finger icon, key S): drags paint with any brush tip; Opacity = strength.
+- **Wet paint:** brushes with *Wet mix* pick up and blend the colour underneath (new: Wet Oil, Soft Blender). *Paint load* makes paint run out along the stroke. Mixing is RGB, not pigment (yellow + blue → grey-green, not bright green).
+- **Dynamics:** Speed → thinner/lighter (new: Speed Ink), per-stroke hue/saturation/brightness jitter (new: Confetti Marker), and a **per-brush pressure curve editor** in Brush Settings.
+- **Library:** search, ☆ Favorites, Duplicate, Export / import native `.strovabrush` files.
+- **Fix:** importing a picture now opens Transform straight away (drag a corner to resize, **Fit** fills the canvas).
+- Not yet: ABR (Photoshop) brush import, dual brushes, symmetry/selection with smudge & wet brushes.
+
+## Phase 2 — Milestone 7
+- **484 brushes** (was 52): 36 new collections listed first in the library — Pencils (2H/HB/4B/8B × Sharp/Sketching/Shading), Colored Pencils, Technical Pens, Fineliners, Brush Pens, Dip Inks, Markers, Highlighters, Oils, Acrylics, Watercolor, Gouache, Soft & Oil Pastels, Crayons, Charcoal & Conté, Graphite, Chalk, Spray Paint, Airbrush Pro, Comics & Manga, Screentones, Hatching, Calligraphy Pro, Lettering (incl. Bangla Matra), Organic, Botanical, Clouds & Sky, Water & Waves, Materials, Fabric, Grunge, Retro Print, Light & Glow, Particles, Blenders & Smudgers. All original recipes on Strova's own procedural textures; every preview is distinct.
+- **Share menu:** PNG, JPG, **WebP** (falls back to PNG where the browser can't encode WebP, e.g. some Safari versions), **PSD with layers** (names incl. Bangla, opacity, blend, visibility, clipping, DPI; masks are applied; groups export as plain layers), **Instagram carousel** (2–10 seamless 1080 px slides, 4:5 or 1:1), **Strova project (.strova)** with layers, masks, groups and timelapse strokes, and **Auto watermark** (text, corner, opacity, size — exports only).
+- **Projects → New → Open .strova** imports a project file.
+
+## Phase 2 · Milestone 8 — Guides, rulers, Drawing Assist, animation
+
+- **Apple Pencil taps on the interface**: a short, still Pencil tap on any button, menu row or list item now always counts as a tap (iPadOS was dropping the click when the tip wobbled a few pixels). Dragging with the Pencil still never clicks.
+- **Two-finger pinch zoom**: a finger whose lift iPadOS lost no longer breaks the next pinch. Pinch to zoom around your fingers, twist to rotate (with a dead zone), and two-finger tap still means undo.
+- **Guides** (More → Guides): 2D grid, isometric, 1-, 2- and 3-point perspective with draggable vanishing points (Edit vanishing points…), and a **Bangla lettering** guide. The lettering guide has upper-mark, matra (red), mid, baseline and lower-mark lines, plus an optional slant. Size, density and opacity are adjustable. Guides are saved with each project.
+- **Drawing Assist**: strokes snap to the guide; the first few pixels choose the direction (grid H/V, isometric 30°/90°/150°, toward a vanishing point, matra/slant).
+- **Rulers**: top and left rulers in px, mm, cm or in (based on the project DPI), with a Pencil hover marker. Hidden while the canvas is rotated.
+- **Animation** (More → Animation): each layer (or group) is a frame. Timeline with thumbnails, + frame, play/pause, 1–30 fps, onion skins (0–5 frames; earlier frames red, later green; opacity adjustable), background layer option, and loop/ping-pong/one-shot playback. Duplicate or delete frames. **Export as animated GIF** (built-in encoder, shared palette, transparency) or **MP4/WebM** video. Settings are saved with each project.
+- Limits: duplicating a frame only works for single-layer frames; video export needs MediaRecorder (GIF always works); onion skins show only while editing, never in exports.
+
+## Phase 2 · Milestone 9 — Magic Wand, Distort, version snapshots
+
+- **Magic Wand** (Select → Wand): tap to select a region of similar colour. Drag left or right without lifting to change the threshold live. Sample the current layer or all layers (the "Layer / All layers" button). The selection shows as a blue tint and works with Invert, painting, erasing, fill and Transform. It grows by 1 px so anti-aliased edges are covered.
+- **Distort** (Transform → Distort): drag any corner freely for a true perspective (projective) transform, rendered on the GPU with perspective-correct sampling. Drag inside to move; Flip, Rotate 90° and Reset still work. Corner moves that would fold the image are refused. Undo works as normal.
+- **Versions** (title menu → Versions…): save named full copies of the artwork (layers, masks, groups, guides, animation settings). Restore one in place (your current state is saved first as "Before restore") or open it as a new project. Delete asks for confirmation.
+- **Automatic versions**: one every 10 minutes while you draw; the newest 5 are kept.
+- **Storage**: versions go to the browser's private file storage (OPFS) when it supports writing files, otherwise IndexedDB. Everything stays on the device.
+- **Crash safety**: autosave runs 0.4 s after every change and immediately when the app is sent to the background.
+- Limits:
+  - Magic Wand selections are dropped (not distorted) after a Distort; after a normal move, scale or rotate they follow the transform.
+  - Warp (mesh bending) is not included yet.
+
+## Phase 2 · Milestone 10 — Command palette, draggable panels, gradients
+
+- **Command palette**: the 🔍 button in the top bar, ⌘K / Ctrl+K, or "/" on a keyboard. Search about 560 commands: tools, layer and canvas actions, view toggles, guides, symmetry, studios, animation, exports, Versions, and every brush by name or collection. Multi-word search ("pencil hb sharp") works. Arrow keys plus Enter, or tap a result. Recent commands show first.
+- **Draggable panels**: drag the Brush, Layers, Palette, Color Studio, Tracing Studio, Brush Library or Brush Settings panel by its title bar. Positions are remembered and kept on screen. Double-tap a title bar to put that panel back; "Reset panel positions" in the palette restores the default layout.
+- **Color Studio → Gradients**: tap the bar to add a stop with the current colour and drag stops to move them. Use current color, Transparent, Delete stop and Reverse. Six original presets, plus your own saved gradients (tap × to delete).
+  - **Gradient fill**: linear or radial; drag on the canvas. Respects the selection and alpha lock; undoable.
+  - **Gradient map**: recolours the current layer by brightness. Respects the selection; undoable.
+- Fix: "Crop to selection" now also works with Magic Wand selections.
+
+## Watercolor engine overhaul
+
+**Why the old watercolors looked wrong**
+- They were a soft airbrush with paper grain cut out of the alpha, so the texture showed up as holes rather than pooled pigment.
+- The "wet" versions reused the smudge pipeline. It mixed colours in gamma-encoded, 8-bit premultiplied RGB, so red plus blue went dark and muddy, and colours drifted a little with every dab.
+- There was no water, so there was no diffusion, bleeding, wet edges or blooms.
+
+**The new engine (`js/watercolor.js`)** is a GPU wet-media simulation with water and pigment on a procedural paper height field.
+- **Even pigment:** each stroke deposits an even film of pigment through a coverage mask, so stroke centres don't become denser than the edges.
+- **Clean colour mixing:** colours mix in linear light, so red and blue make purple.
+- **Wet vs dry:** water spreads and evaporates, and pigment flows only between wet pixels. Painting into a wet area blends; painting onto dry paper keeps a hard edge. Only very wet paint bleeds into dry paper, and less absorbent paper bleeds more.
+- **Blooms and backruns:** fresh water pushes damp pigment outward.
+- **Wet-on-wet:** new water re-dissolves paint that is still damp from earlier strokes. The Lift and Blender brushes can re-dissolve dry paint too.
+- **Edge darkening:** pigment collects at each stroke's dried wet edge.
+- **Granulation:** pigment settles in paper valleys, with slight per-colour separation. Dry-brush catches only the paper's peaks.
+- **Glazing:** transparent glazes in linear light, plus an optional subtractive mix using √(a·b). A colour glazed over itself keeps its hue and only builds density, so it never "burns".
+- **Live and undoable:** the layer updates live, and each stroke is committed to undo when it dries. Any other edit to the layer, or undo, finishes drying first.
+- **Buffers:** simulation buffers are half-float when the GPU supports it and the canvas is up to about 6 MP; otherwise 8-bit with dithering. Simulation steps per frame adapt to device speed.
+
+**Watercolor collection: 20 brushes**
+- Soft Watercolor
+- Wet Wash
+- Flat Watercolor
+- Round Watercolor
+- Realistic Watercolor
+- Dry Watercolor
+- Watercolor Blender
+- Wet Edge
+- Watercolor Bloom
+- Watercolor Splatter
+- Granulation
+- Watercolor Glaze
+- Pigment Brush
+- Watercolor Detail
+- Rough Paper Wash
+- Watercolor Liner
+- Watercolor Mop
+- Watercolor Texture
+- Watercolor Lift
+- Color Bleed
+
+Each one uses different simulation settings. The old watercolor brush IDs (`wash` and the previous Watercolor pack) now open the closest new brush, so saved selections and timelapse replays still work.
+
+**Brush Settings → Watercolor** has controls for:
+- water amount
+- pigment concentration
+- wetness (drying time)
+- wet-on-wet blending
+- colour diffusion
+- granulation
+- edge darkening
+- edge roughness
+- paper absorption
+- dry brush
+- blooms
+- glaze
+- lifting dry paint
+
+Opacity, flow, and Apple Pencil pressure, tilt and curve use the existing controls.
+
+**Assets:** all paper and tip textures are generated procedurally in code. No third-party brush files were imported, so there are no licence or attribution requirements.

@@ -1,0 +1,89 @@
+// Strova — entry point. Routes between Splash, Projects and Editor.
+import { lockSafariGestures } from './js/input.js';
+import { store, requestPersistence } from './js/store.js';
+import { Projects } from './js/projects.js';
+import { $, $$, modal, toast } from './js/ui.js';
+
+lockSafariGestures();
+
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  // Updates: check for a new version on launch, when the app comes back to the front, and every 30 min.
+  // When a new version has taken over, offer a one-tap reload (your work is saved first).
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((reg) => {
+    const check = () => reg.update().catch(() => {});
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+    setInterval(check, 30 * 60 * 1000);
+  }).catch((e) => console.warn('SW failed', e));
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController) showUpdateBanner(); });
+}
+
+function showUpdateBanner() {
+  if (document.getElementById('update-banner')) return;
+  const b = document.createElement('div'); b.id = 'update-banner';
+  b.innerHTML = '<span>A new version of Strova is ready</span><button>Reload</button>';
+  b.querySelector('button').onclick = async () => {
+    b.querySelector('button').disabled = true;
+    try { await app.editor?.save?.(); } catch { /* reload anyway */ }
+    location.reload();
+  };
+  document.body.append(b);
+}
+
+const app = {
+  editor: null,
+  maxTex: 4096,
+
+  show(id) { $$('.screen').forEach((s) => s.classList.toggle('active', s.id === `screen-${id}`)); this.screen = id; },
+
+  async showProjects() {
+    if (this.editor?.project) await this.editor.close();
+    this.show('projects');
+    this.projects.render();
+    history.replaceState(null, '', '#projects');
+  },
+
+  async getEditor() {
+    if (!this.editor) {
+      const { Editor } = await import('./js/editor.js');
+      try { this.editor = new Editor(this); this.maxTex = this.editor.engine.g.maxTex; }
+      catch (e) { console.error(e); toast('WebGL2 is required — update Safari'); throw e; }
+    }
+    return this.editor;
+  },
+
+  async openProject(id) {
+    const ed = await this.getEditor();
+    if (ed.project) await ed.close();
+    this.show('editor');
+    if (!(await ed.open(id))) { this.showProjects(); return; }
+    history.replaceState(null, '', `#p/${id}`);
+  },
+};
+window.strova = app; // handy for debugging in Web Inspector
+
+app.projects = new Projects(app);
+
+$('#btn-get-started').onclick = async () => {
+  await store.set('onboarded', true);
+  requestPersistence();
+  app.showProjects();
+};
+
+$('#btn-signin').onclick = () => modal(`<h2>Sign in</h2>
+  <p>Accounts aren’t available yet. Strova works fully offline and keeps every drawing on this iPad — nothing is uploaded.</p>
+  <label class="f">Email</label><input type="email" placeholder="you@example.com" disabled>
+  <div class="actions"><button class="btn-primary" data-close>Continue without account</button></div>`)
+  .then(() => $('#btn-get-started').click());
+
+// Save when the app is backgrounded (home gesture / app switcher).
+document.addEventListener('visibilitychange', () => { if (document.hidden && app.editor?.project) { clearTimeout(app.editor.saveTimer); app.editor.save(); } });
+addEventListener('pagehide', () => { if (app.editor?.project) app.editor.save(); });
+
+(async () => {
+  const onboarded = await store.get('onboarded', false);
+  const m = location.hash.match(/^#p\/(.+)$/);
+  if (onboarded && m) { app.projects.render(); app.openProject(m[1]); }
+  else if (onboarded) app.showProjects();
+  // else: splash stays visible
+})();

@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Strova">
+<meta name="theme-color" content="#0B0B0C">
+<title>Strova</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- ============ ICON SPRITE ============ -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-select" viewBox="0 0 24 24"><path d="M5 3l14 8-6 1.5L10 19z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+    <symbol id="i-transform" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-dasharray="3 2"/><rect x="3" y="3" width="4" height="4" fill="currentColor"/><rect x="17" y="17" width="4" height="4" fill="currentColor"/></symbol>
+    <symbol id="i-brush" viewBox="0 0 24 24"><path d="M14 4l6 6-8.5 8.5a3 3 0 01-2 .9L5 20l.6-4.5a3 3 0 01.9-2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 6l6 6" stroke="currentColor" stroke-width="1.8"/></symbol>
+    <symbol id="i-smudge" viewBox="0 0 24 24"><path d="M9 21c-2.5 0-4-1.6-4-3.6V10a1.6 1.6 0 013.2 0v3V5.6a1.6 1.6 0 013.2 0V12V4.6a1.6 1.6 0 013.2 0V12V6.6a1.6 1.6 0 013.2 0V15c0 3.3-2.4 6-6 6z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+    <symbol id="i-eraser" viewBox="0 0 24 24"><path d="M8 20h12M4.5 15.5l9-9a2 2 0 012.8 0l2.2 2.2a2 2 0 010 2.8L11 19H8z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+    <symbol id="i-fill" viewBox="0 0 24 24"><path d="M5 11l7-7 7 7-7 7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M20 15s2 2.4 2 3.6a2 2 0 01-4 0c0-1.2 2-3.6 2-3.6z" fill="currentColor"/></symbol>
+    <symbol id="i-shape" viewBox="0 0 24 24"><circle cx="9" cy="9" r="5" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="11" y="11" width="9" height="9" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+    <symbol id="i-text" viewBox="0 0 24 24"><path d="M5 6V4h14v2M12 4v16M9 20h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="9" cy="10" r="1.6" fill="currentColor"/><path d="M4 17l5-4 4 3 3-2 4 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="19" cy="12" r="1.8" fill="currentColor"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 7L4 12l5 5M4 12h10a6 6 0 010 12" transform="translate(0 -4)" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-redo" viewBox="0 0 24 24"><g transform="matrix(-1 0 0 1 24 0)"><path d="M9 7L4 12l5 5M4 12h10a6 6 0 010 12" transform="translate(0 -4)" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 002 2h10a2 2 0 002-2v-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="3" fill="currentColor"/></symbol>
+    <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 5.1A10 10 0 0112 5c6.4 0 10 7 10 7a17 17 0 01-3 3.9M6.1 6.1C3.6 7.8 2 12 2 12s3.6 7 10 7c1.6 0 3-.4 4.2-1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-dropper" viewBox="0 0 24 24"><path d="M14.5 4.5l5 5M17 7l-9.5 9.5L4 20l3.5-3.5M13 6.5l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 3.5a2.1 2.1 0 013 0l1.5 1.5a2.1 2.1 0 010 3L19 9.5 14.5 5z" fill="currentColor"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+    <symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 3a9 9 0 000 18c1.2 0 2-.8 2-1.8 0-1.4-1-1.6-1-2.7 0-1 .8-1.5 1.8-1.5H17a4 4 0 004-4C21 6.6 17 3 12 3z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="7.5" cy="11" r="1.3" fill="currentColor"/><circle cx="10" cy="7" r="1.3" fill="currentColor"/><circle cx="15" cy="7.5" r="1.3" fill="currentColor"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5" fill="currentColor"/><rect x="13" y="4" width="7" height="7" rx="1.5" fill="currentColor"/><rect x="4" y="13" width="7" height="7" rx="1.5" fill="currentColor"/><rect x="13" y="13" width="7" height="7" rx="1.5" fill="currentColor"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M16 16l4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 7v5l3 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-template" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4 10h16M10 10v10" stroke="currentColor" stroke-width="1.8"/></symbol>
+    <symbol id="i-assets" viewBox="0 0 24 24"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+    <symbol id="i-collapse" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z" fill="currentColor"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19z M14 7l3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+    <symbol id="i-finger" viewBox="0 0 24 24"><path d="M9 11V5a1.5 1.5 0 013 0v5m0-1a1.5 1.5 0 013 0v1m0 0a1.5 1.5 0 013 0v4a6 6 0 01-6 6h-1a5 5 0 01-4-2l-3-4a1.5 1.5 0 012.3-2L9 14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="c-sketch" viewBox="0 0 24 24"><path d="M3 12c3-4 5 4 8 0s5 4 8 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="20" cy="12" r="1.5" fill="currentColor"/></symbol>
+    <symbol id="c-ink" viewBox="0 0 24 24"><path d="M12 3l5 7-5 11-5-11z M12 10v4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+    <symbol id="c-paint" viewBox="0 0 24 24"><path d="M18 3l3 3-9 9-3-3z M9 12c-3 0-4 2-4 4 0 1-1 2-2 3 3 1 7 0 8-3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+    <symbol id="c-texture" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="9" cy="9" r="1" fill="currentColor"/><circle cx="15" cy="10" r="1" fill="currentColor"/><circle cx="10" cy="15" r="1" fill="currentColor"/><circle cx="15" cy="15" r="1" fill="currentColor"/></symbol>
+    <symbol id="c-effect" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="c-callig" viewBox="0 0 24 24"><path d="M4 20l6-6M14 4l6 6-6 6-6-6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="14" cy="10" r="1.4" fill="currentColor"/></symbol>
+    <symbol id="c-air" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" fill="currentColor"/><circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="1.5 2.5"/><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="1 3.5" opacity=".7"/></symbol>
+    <symbol id="c-charcoal" viewBox="0 0 24 24"><path d="M5 17L15 5l4 3L9 20z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M3 21h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="1.5 1.5"/></symbol>
+    <symbol id="c-nature" viewBox="0 0 24 24"><path d="M5 19C5 10 11 5 20 4c-1 9-6 15-15 15zM5 19l8-8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+    <symbol id="c-import" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 19h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-library" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="16" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M13 6h7M13 10h7M13 14h7M13 18h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  </defs>
+</svg>
+
+<!-- ============ SPLASH ============ -->
+<section id="screen-splash" class="screen active">
+  <svg class="splash-swirl" viewBox="0 0 1000 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="sw" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#E6FF7A"/><stop offset=".55" stop-color="#B8D63E"/><stop offset="1" stop-color="#4E5E12"/></linearGradient>
+      <filter id="rough"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2"/><feDisplacementMap in="SourceGraphic" scale="14"/></filter>
+    </defs>
+    <path class="swirl-a" d="M120 760 C 60 520, 180 160, 520 110 S 960 260, 900 480 S 640 720, 470 640" fill="none" stroke="url(#sw)" stroke-width="120" stroke-linecap="round" filter="url(#rough)" opacity=".9"/>
+    <path class="swirl-b" d="M180 700 C 140 520, 260 260, 520 220 S 840 330, 800 470" fill="none" stroke="#0B0B0C" stroke-width="28" stroke-linecap="round" opacity=".35" filter="url(#rough)"/>
+  </svg>
+  <div class="splash-inner">
+    <div class="e-mark big">e</div>
+    <div class="wordmark">Strova</div>
+    <div class="subword">DIGITAL DRAWING APP</div>
+    <button class="btn-primary btn-lg" id="btn-get-started">Get Started <svg><use href="#i-arrow"/></svg></button>
+    <p class="signin-line">Already have an account? <button id="btn-signin">Sign In</button></p>
+  </div>
+</section>
+
+<!-- ============ PROJECTS ============ -->
+<section id="screen-projects" class="screen">
+  <aside class="sidebar">
+    <div class="side-logo"><span class="e-mark sm">e</span>Strova</div>
+    <nav>
+      <button class="nav-item active" data-nav="projects"><svg><use href="#i-home"/></svg>Projects</button>
+      <button class="nav-item" data-nav="recent"><svg><use href="#i-clock"/></svg>Recent</button>
+      <button class="nav-item" data-nav="templates"><svg><use href="#i-template"/></svg>Templates</button>
+      <button class="nav-item" data-nav="brushes"><svg><use href="#i-brush"/></svg>Brushes</button>
+      <button class="nav-item" data-nav="assets"><svg><use href="#i-image"/></svg>Assets</button>
+    </nav>
+    <button class="nav-item nav-bottom" data-nav="settings"><svg><use href="#i-settings"/></svg>Settings</button>
+  </aside>
+  <main class="projects-main" data-scroll>
+    <header class="projects-head">
+      <h1 id="projects-title">Projects</h1>
+      <div class="head-actions">
+        <label class="search" id="search-wrap"><input id="search" type="search" placeholder="Search projects" autocomplete="off"><svg><use href="#i-search"/></svg></label>
+        <button class="circle-btn" id="btn-proj-more" aria-label="More"><svg><use href="#i-more"/></svg></button>
+        <div class="new-wrap">
+          <button class="btn-primary" id="btn-new"><svg><use href="#i-plus"/></svg>New Project</button>
+          <div class="popover" id="new-menu" hidden>
+            <button data-preset="square"><span class="pv" style="aspect-ratio:1"></span><b>Square</b><small>2048 × 2048</small></button>
+            <button data-preset="a4"><span class="pv" style="aspect-ratio:210/297"></span><b>A4</b><small>2480 × 3508</small></button>
+            <button data-preset="post"><span class="pv" style="aspect-ratio:4/5"></span><b>IG Post 4:5</b><small>1080 × 1350</small></button>
+            <button data-preset="story"><span class="pv" style="aspect-ratio:9/16"></span><b>IG Story 9:16</b><small>1080 × 1920</small></button>
+            <button data-preset="custom"><span class="pv dashed" style="aspect-ratio:1"></span><b>Custom</b><small>Any size</small></button>
+            <button data-import-project><span class="pv dashed" style="aspect-ratio:1"></span><b>Open .strova</b><small>Project file</small></button>
+          </div>
+        </div>
+      </div>
+    </header>
+    <div id="projects-body">
+      <div class="row-head"><h2 class="row-title">Recent <svg><use href="#i-collapse"/></svg></h2><button class="see-all" id="see-all">See All</button></div>
+      <div class="recent-row" id="recent-row" data-scroll></div>
+      <div class="row-head"><h2 class="row-title">All Projects</h2>
+        <div class="view-toggle" id="view-toggle">
+          <button class="active" data-view="grid" aria-label="Grid"><svg><use href="#i-grid"/></svg></button>
+          <button data-view="list" aria-label="List"><svg><use href="#i-list"/></svg></button>
+        </div>
+      </div>
+      <div class="proj-grid" id="proj-grid"></div>
+      <div class="empty" id="proj-empty" hidden>No projects yet. Tap <b>New Project</b> to start.</div>
+    </div>
+    <div id="settings-body" hidden></div>
+  </main>
+</section>
+
+<!-- ============ EDITOR ============ -->
+<section id="screen-editor" class="screen">
+  <canvas id="gl"></canvas>
+  <canvas id="ref" aria-hidden="true"></canvas>
+  <canvas id="guides" aria-hidden="true"></canvas>
+  <div class="navigator ui" id="navigator" hidden><canvas></canvas></div>
+  <button class="focus-exit" id="focus-exit" aria-label="Exit focus mode">Exit focus</button>
+  <div class="float-bar ui" id="sel-bar" hidden>
+    <button data-sel="lasso">Freehand</button><button data-sel="rect">Rect</button><button data-sel="ellipse">Ellipse</button><button data-sel="wand">Wand</button><button data-sel="wsample" class="wand-only">Layer</button>
+    <i></i><button data-sel="all">All</button><button data-sel="invert">Invert</button><button data-sel="clear">Clear</button>
+  </div>
+  <div class="cmdk" id="cmdk" hidden>
+    <div class="cmdk-box"><input id="cmdk-input" type="search" placeholder="Search tools, actions, brushes…" autocomplete="off" spellcheck="false" enterkeyhint="go"><div class="cmdk-list" id="cmdk-list" data-scroll></div></div>
+  </div>
+  <div class="float-bar ui" id="guide-bar" hidden>
+    <span class="gb-msg">Drag the orange dots to move vanishing points</span><i></i><button data-gb="reset">Reset</button><button data-gb="done" class="primary">Done</button>
+  </div>
+  <div class="anim-bar ui" id="anim-bar" hidden>
+    <button class="an-btn" id="an-play" aria-label="Play or pause"><svg viewBox="0 0 24 24"><path class="pl" d="M8 5v14l11-7z"/><path class="pa" d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
+    <div class="an-strip" id="an-strip" data-scroll></div>
+    <button class="an-btn" id="an-add" aria-label="Add frame"><svg viewBox="0 0 24 24"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></svg></button>
+    <button class="an-btn txt" id="an-set" data-menu-anchor>Settings</button>
+    <button class="an-btn" id="an-close" aria-label="Close animation"><svg viewBox="0 0 24 24"><path d="M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12 19 17.6 17.6 19 12 13.4 6.4 19 5 17.6 10.6 12 5 6.4z"/></svg></button>
+  </div>
+  <div class="float-bar ui" id="xf-bar" hidden>
+    <button data-xf="fh">Flip H</button><button data-xf="fv">Flip V</button><button data-xf="r90">↻ 90°</button><button data-xf="fit">Fit</button><button data-xf="distort">Distort</button><button data-xf="reset">Reset</button>
+    <i></i><button data-xf="cancel">Cancel</button><button data-xf="done" class="primary">Done</button>
+  </div>
+
+  <header class="topbar ui">
+    <div class="tb-left">
+      <button class="icon-btn" data-tool="select" aria-label="Selection"><svg><use href="#i-transform"/></svg></button>
+      <button class="icon-btn" data-tool="transform" aria-label="Transform"><svg><use href="#i-select"/></svg></button>
+    </div>
+    <button class="title-dd" id="tb-title"><span id="doc-title">Untitled</span><svg><use href="#i-chev"/></svg></button>
+    <div class="tb-right">
+      <button class="icon-btn" id="tb-cmd" aria-label="Search commands" title="Commands (⌘K)"><svg viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></svg></button>
+      <button class="icon-btn" id="tb-undo" aria-label="Undo"><svg><use href="#i-undo"/></svg></button>
+      <button class="icon-btn" id="tb-redo" aria-label="Redo"><svg><use href="#i-redo"/></svg></button>
+      <button class="icon-btn" id="tb-more" aria-label="More"><svg><use href="#i-more"/></svg></button>
+      <button class="icon-btn" id="tb-share" aria-label="Share"><svg><use href="#i-share"/></svg></button>
+      <button class="btn-primary btn-sm" id="tb-done">Done</button>
+    </div>
+  </header>
+
+  <nav class="rail ui" id="rail">
+    <button class="rail-btn" data-tool="select" title="Select"><svg><use href="#i-select"/></svg></button>
+    <button class="rail-btn active" data-tool="brush" title="Brush"><svg><use href="#i-brush"/></svg></button>
+    <button class="rail-btn" data-tool="smudge" title="Smudge (S)"><svg><use href="#i-smudge"/></svg></button>
+    <button class="rail-btn" data-tool="eraser" title="Eraser"><svg><use href="#i-eraser"/></svg></button>
+    <button class="rail-btn" data-tool="fill" title="Fill"><svg><use href="#i-fill"/></svg></button>
+    <button class="rail-btn" data-tool="shape" title="Shape"><svg><use href="#i-template"/></svg></button>
+    <button class="rail-btn" data-tool="text" title="Text"><svg><use href="#i-text"/></svg></button>
+    <button class="rail-btn" data-tool="image" title="Image"><svg><use href="#i-image"/></svg></button>
+    <button class="rail-btn" data-tool="more" title="More"><svg><use href="#i-more"/></svg></button>
+  </nav>
+
+  <div class="panel brush-panel ui" id="brush-panel">
+    <div class="panel-head"><span id="brush-panel-title">Brush</span><div><button class="icon-btn sm" id="open-library" aria-label="Brush library"><svg><use href="#i-library"/></svg></button><button class="icon-btn sm" data-collapse="brush-panel" aria-label="Close"><svg><use href="#i-close"/></svg></button></div></div>
+    <canvas class="stroke-preview" id="stroke-preview" width="560" height="140"></canvas>
+    <div class="cat-list" id="brush-cats" data-scroll></div>
+    <div class="brush-chips" id="brush-list" data-scroll></div>
+    <div class="shape-opts" id="shape-opts" hidden>
+      <div class="seg wide" id="shape-kind"><button class="active" data-shape="line">Line</button><button data-shape="rect">Rect</button><button data-shape="ellipse">Ellipse</button></div>
+    </div>
+    <div class="sliders">
+      <div id="sl-size"></div>
+      <div id="sl-opacity"></div>
+      <div id="sl-flow"></div>
+    </div>
+  </div>
+
+  <div class="right-col ui" id="right-col">
+    <div class="panel layers-panel" id="layers-panel">
+      <div class="panel-head"><span>Layers</span>
+        <div><button class="icon-btn sm" id="layer-add" aria-label="Add layer"><svg><use href="#i-plus"/></svg></button></div>
+      </div>
+      <div class="layer-list" id="layer-list" data-scroll></div>
+    </div>
+    <div class="panel palette-panel" id="palette-panel">
+      <div class="panel-head"><span>Palette</span><div><button class="icon-btn sm" id="open-studio" aria-label="Color Studio"><svg><use href="#i-palette"/></svg></button><button class="icon-btn sm" data-collapse="palette-panel" aria-label="Close"><svg><use href="#i-close"/></svg></button></div></div>
+      <div class="pal-main">
+        <div class="picker" id="picker">
+          <canvas id="hue-ring" width="300" height="300"></canvas>
+          <canvas id="sb-square" width="150" height="150"></canvas>
+          <div class="ring-knob" id="ring-knob"></div>
+          <div class="sb-knob" id="sb-knob"></div>
+        </div>
+        <div class="swatches" id="swatches"></div>
+      </div>
+      <div class="pal-bottom">
+        <button class="icon-btn sm dropper" id="eyedropper" aria-label="Eyedropper"><svg><use href="#i-dropper"/></svg></button>
+        <div class="recent-colors" id="recent-colors"></div>
+        <button class="add-sw" id="swatch-add" aria-label="Add current color to palette"><svg><use href="#i-plus"/></svg></button>
+      </div>
+    </div>
+  </div>
+
+  <div class="dock ui" id="dock" hidden>
+    <button class="icon-btn" data-expand="brush-panel" title="Brush"><svg><use href="#i-brush"/></svg></button>
+    <button class="icon-btn" data-expand="layers-panel" title="Layers"><svg><use href="#i-layers"/></svg></button>
+    <button class="icon-btn" data-expand="palette-panel" title="Palette"><svg><use href="#i-palette"/></svg></button>
+  </div>
+
+  <div class="zoom-pill ui">
+    <button id="finger-toggle" aria-label="Finger tool"><svg><use href="#i-pencil"/></svg></button>
+    <button id="zoom-val">100%</button>
+    <button id="zoom-out" aria-label="Zoom out"><svg><use href="#i-minus"/></svg></button>
+    <button id="zoom-in" aria-label="Zoom in"><svg><use href="#i-plus"/></svg></button>
+  </div>
+
+  <div class="popover menu" id="more-menu" hidden></div>
+  <div class="popover menu" id="layer-menu" hidden></div>
+  <div class="popover menu" id="title-menu" hidden></div>
+  <input type="file" id="file-image" accept="image/*" hidden>
+  <input type="file" id="file-project" accept=".strova,application/zip" hidden>
+  <div class="panel bs studio ui" id="color-studio" hidden>
+    <div class="panel-head"><span>Color Studio</span><button class="icon-btn sm" id="cs-close" aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
+    <div class="bs-body" id="cs-body" data-scroll></div>
+  </div>
+  <div class="panel bs studio ui" id="trace-panel" hidden>
+    <div class="panel-head"><span>Tracing Studio</span><button class="icon-btn sm" id="tr-close" aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
+    <div class="bs-body" id="tr-body" data-scroll></div>
+  </div>
+  <input type="file" id="file-palette" accept=".swatches,.gpl,.json,application/zip,application/json,text/plain" multiple hidden>
+  <input type="file" id="file-photo" accept="image/*" hidden>
+  <input type="file" id="file-ref" accept="image/*" multiple hidden>
+  <div class="panel lib ui" id="brush-library" hidden>
+    <div class="panel-head"><span>Brush Library</span><input id="lib-search" type="search" placeholder="Search brushes" autocomplete="off" spellcheck="false"><div>
+      <button class="icon-btn sm" id="lib-import" aria-label="Import brushes"><svg><use href="#i-plus"/></svg></button>
+      <button class="icon-btn sm" id="lib-close" aria-label="Close"><svg><use href="#i-close"/></svg></button></div></div>
+    <div class="lib-body">
+      <div class="lib-cats" id="lib-cats" data-scroll></div>
+      <div class="lib-brushes" id="lib-brushes" data-scroll></div>
+    </div>
+  </div>
+  <div class="panel bs ui" id="brush-settings" hidden>
+    <div class="panel-head"><span id="bs-title">Brush Settings</span><button class="icon-btn sm" id="bs-close" aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
+    <canvas id="bs-preview" width="600" height="150"></canvas>
+    <div class="bs-body" id="bs-body" data-scroll></div>
+  </div>
+  <input type="file" id="file-brush" accept=".brushset,.brush,.strovabrush,image/png,image/jpeg,image/webp,application/zip,application/octet-stream" multiple hidden>
+
+</section>
+
+<!-- ============ MODAL / TOAST ============ -->
+<div class="modal-backdrop" id="modal" hidden><div class="modal" id="modal-box"></div></div>
+<div class="toast" id="toast"></div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

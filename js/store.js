@@ -1,0 +1,87 @@
+// IndexedDB persistence. Everything stays on the device.
+//  projects: { id, name, w, h, bg, created, updated, thumb(Blob), layers:[{id,name,visible,opacity,blend}], active }
+//  layers:   key `${projectId}:${layerId}` -> PNG Blob (straight alpha)
+//  strokes:  autoIncrement { projectId, t, tool, brush, rgb, size, opacity, flow, seed, layerId, pts(Float32Array) }
+//            -> raw material for 9:16 Reels timelapse / replay.
+//  kv:       settings (calibration, finger tool, etc.)
+//  snapshots: reserved for version snapshots.
+
+const DB_NAME = 'strova', DB_VER = 1;
+let dbp = null;
+
+function db() {
+  if (dbp) return dbp;
+  dbp = new Promise((res, rej) => {
+    const r = indexedDB.open(DB_NAME, DB_VER);
+    r.onupgradeneeded = () => {
+      const d = r.result;
+      if (!d.objectStoreNames.contains('projects')) d.createObjectStore('projects', { keyPath: 'id' });
+      if (!d.objectStoreNames.contains('layers')) d.createObjectStore('layers');
+      if (!d.objectStoreNames.contains('strokes')) d.createObjectStore('strokes', { autoIncrement: true }).createIndex('project', 'projectId');
+      if (!d.objectStoreNames.contains('kv')) d.createObjectStore('kv');
+      if (!d.objectStoreNames.contains('snapshots')) d.createObjectStore('snapshots', { autoIncrement: true }).createIndex('project', 'projectId');
+    };
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+  return dbp;
+}
+
+function tx(stores, mode, fn) {
+  return db().then((d) => new Promise((res, rej) => {
+    const t = d.transaction(stores, mode);
+    const out = fn(t);
+    t.oncomplete = () => res(out?.result ?? out);
+    t.onerror = () => rej(t.error);
+    t.onabort = () => rej(t.error);
+  }));
+}
+
+const req = (r) => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+
+export const store = {
+  async listProjects() {
+    const d = await db();
+    const all = await req(d.transaction('projects').objectStore('projects').getAll());
+    return all.sort((a, b) => b.updated - a.updated);
+  },
+  async getProject(id) { const d = await db(); return req(d.transaction('projects').objectStore('projects').get(id)); },
+  putProject(p) { return tx(['projects'], 'readwrite', (t) => t.objectStore('projects').put(p)); },
+
+  putLayers(projectId, entries /* [[layerId, blob]] */) {
+    return tx(['layers'], 'readwrite', (t) => { const s = t.objectStore('layers'); for (const [id, b] of entries) s.put(b, `${projectId}:${id}`); });
+  },
+  async getLayer(projectId, layerId) { const d = await db(); return req(d.transaction('layers').objectStore('layers').get(`${projectId}:${layerId}`)); },
+  deleteLayers(projectId, ids) {
+    return tx(['layers'], 'readwrite', (t) => { const s = t.objectStore('layers'); for (const id of ids) s.delete(`${projectId}:${id}`); });
+  },
+
+  addStroke(projectId, rec) { return tx(['strokes'], 'readwrite', (t) => t.objectStore('strokes').add({ projectId, ...rec })); },
+  async getStrokes(projectId) {
+    const d = await db();
+    return req(d.transaction('strokes').objectStore('strokes').index('project').getAll(projectId));
+  },
+
+  async deleteProject(id) {
+    const p = await this.getProject(id);
+    await tx(['projects', 'layers', 'strokes'], 'readwrite', (t) => {
+      t.objectStore('projects').delete(id);
+      for (const l of p?.layers || []) t.objectStore('layers').delete(`${id}:${l.id}`);
+      const idx = t.objectStore('strokes').index('project');
+      idx.openKeyCursor(IDBKeyRange.only(id)).onsuccess = (e) => { const c = e.target.result; if (c) { t.objectStore('strokes').delete(c.primaryKey); c.continue(); } };
+    });
+  },
+
+  // Version snapshots: metadata (+ the .strova blob when OPFS is unavailable), keyed by rec.key.
+  putSnapshot(rec) { return tx(['snapshots'], 'readwrite', (t) => t.objectStore('snapshots').put(rec, rec.key)); },
+  async listSnapshots(projectId) { const d = await db(); return req(d.transaction('snapshots').objectStore('snapshots').index('project').getAll(projectId)); },
+  deleteSnapshot(key) { return tx(['snapshots'], 'readwrite', (t) => t.objectStore('snapshots').delete(key)); },
+
+  async get(key, def) { const d = await db(); const v = await req(d.transaction('kv').objectStore('kv').get(key)); return v === undefined ? def : v; },
+  set(key, val) { return tx(['kv'], 'readwrite', (t) => t.objectStore('kv').put(val, key)); },
+};
+
+// Ask Safari not to evict our data.
+export async function requestPersistence() {
+  try { if (navigator.storage?.persist && !(await navigator.storage.persisted())) await navigator.storage.persist(); } catch { /* ignore */ }
+}
