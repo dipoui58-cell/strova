@@ -1,3 +1,4 @@
+import { APP_VERSION, showHistory } from './whatsnew.js';
 // Projects (gallery) screen.
 
 import { sizeDialog, MAX_SIDE } from './canvas.js';
@@ -140,8 +141,10 @@ export class Projects {
       <div class="setting"><div><b>Pressure calibration</b><small>${cal && !cal.skipped ? `Calibrated (curve ${cal.gamma.toFixed(2)})` : 'Not calibrated'} — recalibrate from the editor’s ••• menu</small></div>
         <button class="btn-secondary" id="reset-cal">Reset</button></div>
       <div class="setting"><div><b>Storage</b><small>${usage || 'IndexedDB'}</small></div></div>
-      <div class="setting"><div><b>Gestures</b><small>2-finger tap undo · 3-finger tap redo · 4-finger tap hide UI · pinch zoom · twist rotate</small></div></div>
+      <div class="setting"><div><b>Gestures</b><small>2-finger tap undo · 3-finger tap redo · 4-finger tap hide UI · pinch zoom · twist rotate · touch-and-hold quick menu</small></div></div>
+      <div class="setting"><div><b>What’s new</b><small>Strova ${APP_VERSION} — see what changed in every update</small></div><button class="btn-secondary" id="wn-hist">Update history</button></div>
     </div>`;
+    el.querySelector('#wn-hist').onclick = () => showHistory();
     el.querySelector('#reset-cal').onclick = async () => { await store.set('calibration', null); toast('Calibration will run next time you open a canvas'); this.render(); };
   }
 }

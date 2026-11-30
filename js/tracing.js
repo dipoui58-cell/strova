@@ -20,7 +20,7 @@ export class Tracing {
 
   get ref() { return this.refs[this.active]; }
   open() { this.el.hidden = false; this.render(); }
-  close() { this.el.hidden = true; this.setMoving(false); }
+  close() { this.el.hidden = true; this.setMoving(false); if (this.cropping) { this.cropping = false; this.persist(); this.draw(); } }
   toggle() { this.el.hidden ? this.open() : this.close(); }
 
   // ---------- data ----------
@@ -31,7 +31,8 @@ export class Tracing {
     src.getContext('2d').drawImage(bmp, 0, 0, src.width, src.height); bmp.close?.();
     const fit = Math.min(d.w * .9 / src.width, d.h * .9 / src.height);
     const r = { id: ++uid, name: (blob.name || 'Reference').replace(/\.\w+$/, '').slice(0, 24), blob, src, proc: null,
-      x: d.w / 2, y: d.h / 2, s: fit, rot: 0, fx: 1, fy: 1, opacity: .5, visible: true, locked: false, gray: false, contrast: 0, threshold: 0, ...params };
+      x: d.w / 2, y: d.h / 2, s: fit, rot: 0, fx: 1, fy: 1, opacity: .5, visible: true, locked: false, gray: false, contrast: 0, threshold: 0,
+      crop: { l: 0, t: 0, r: 1, b: 1 }, ...params }; // crop: non-destructive, fractions of the image
     this.process(r); this.refs.push(r); this.active = this.refs.length - 1;
     this.draw(); this.render(); this.persist();
   }
@@ -72,7 +73,7 @@ export class Tracing {
     this.draw(); if (!this.el.hidden) this.render();
   }
 
-  unload() { this.refs = []; this.active = -1; this.setMoving(false); this.draw(); }
+  unload() { this.refs = []; this.active = -1; this.cropping = false; this.setMoving(false); this.draw(); }
 
   // ---------- drawing ----------
   refMatrix(r) { // ref px -> doc px
@@ -96,8 +97,16 @@ export class Tracing {
       if (!r.visible) return;
       const M = mul(V, this.refMatrix(r));
       x.setTransform(M[0] * dpr, M[1] * dpr, M[2] * dpr, M[3] * dpr, M[4] * dpr, M[5] * dpr);
-      x.globalAlpha = r.opacity; x.drawImage(r.proc, 0, 0);
-      if (this.moving && i === this.active) { x.globalAlpha = 1; x.lineWidth = 2 / Math.hypot(M[0], M[1]); x.strokeStyle = '#D4F25A'; x.strokeRect(0, 0, r.src.width, r.src.height); }
+      const [cx0, cy0, cw, ch] = this.cropPx(r), editing = this.cropping && i === this.active;
+      if (editing) { x.globalAlpha = r.opacity * .25; x.drawImage(r.proc, 0, 0); } // whole image faint while cropping
+      x.globalAlpha = r.opacity; if (cw > 0 && ch > 0) x.drawImage(r.proc, cx0, cy0, cw, ch, cx0, cy0, cw, ch);
+      const px = 1 / Math.hypot(M[0], M[1]);
+      if (this.moving && i === this.active) { x.globalAlpha = 1; x.lineWidth = 2 * px; x.strokeStyle = '#D4F25A'; x.strokeRect(cx0, cy0, cw, ch); }
+      if (editing) {
+        x.globalAlpha = 1; x.lineWidth = 2 * px; x.strokeStyle = '#D4F25A'; x.setLineDash([8 * px, 6 * px]); x.strokeRect(cx0, cy0, cw, ch); x.setLineDash([]);
+        x.fillStyle = '#D4F25A'; const hs = 10 * px;
+        for (const [hx, hy] of [[cx0 + cw / 2, cy0], [cx0 + cw / 2, cy0 + ch], [cx0, cy0 + ch / 2], [cx0 + cw, cy0 + ch / 2]]) x.fillRect(hx - hs, hy - hs, hs * 2, hs * 2);
+      }
     });
     x.globalAlpha = 1;
     if (this.grid.on) {
@@ -110,10 +119,35 @@ export class Tracing {
     }
   }
 
+  // ---------- crop ----------
+  cropPx(r) { const c = r.crop || { l: 0, t: 0, r: 1, b: 1 }, W = r.src.width, H = r.src.height; return [c.l * W, c.t * H, (c.r - c.l) * W, (c.b - c.t) * H]; }
+  toRef(r, d) { // doc point -> fraction of the reference image
+    const [a, b, c, dd, e, f] = this.refMatrix(r), det = a * dd - b * c, x = d.x - e, y = d.y - f;
+    return [(dd * x - c * y) / det / r.src.width, (-b * x + a * y) / det / r.src.height];
+  }
+  setCropping(on) { this.cropping = !!on && !!this.ref; if (this.cropping) this.setMoving(false); this.draw(); this.render(); }
+  resetCrop() { const r = this.ref; if (!r) return; r.crop = { l: 0, t: 0, r: 1, b: 1 }; this.draw(); this.render(); this.persist(); }
+
   // ---------- moving with Pencil / finger ----------
   setMoving(on) { this.moving = !!on && !!this.ref && !this.ref.locked; const b = $('#tr-move'); if (b) b.classList.toggle('on', this.moving); this.draw(); }
-  dragStart(d) { const r = this.ref; this._drag = r && { x0: d.x, y0: d.y, rx: r.x, ry: r.y }; }
-  dragMove(d) { const g = this._drag; if (!g) return; this.ref.x = g.rx + d.x - g.x0; this.ref.y = g.ry + d.y - g.y0; this.draw(); }
+  dragStart(d) {
+    const r = this.ref; if (!r) return;
+    if (this.cropping) { // grab the nearest crop edge
+      const [u, v] = this.toRef(r, d), c = r.crop, dist = { l: Math.abs(u - c.l), r: Math.abs(u - c.r), t: Math.abs(v - c.t), b: Math.abs(v - c.b) };
+      this._drag = { edge: Object.keys(dist).sort((p, q) => dist[p] - dist[q])[0] }; return;
+    }
+    this._drag = { x0: d.x, y0: d.y, rx: r.x, ry: r.y };
+  }
+  dragMove(d) {
+    const g = this._drag; if (!g) return;
+    if (g.edge) {
+      const r = this.ref, c = r.crop, [u, v] = this.toRef(r, d), min = .02;
+      if (g.edge === 'l') c.l = Math.max(0, Math.min(c.r - min, u)); else if (g.edge === 'r') c.r = Math.min(1, Math.max(c.l + min, u));
+      else if (g.edge === 't') c.t = Math.max(0, Math.min(c.b - min, v)); else c.b = Math.min(1, Math.max(c.t + min, v));
+      this.draw(); return;
+    }
+    this.ref.x = g.rx + d.x - g.x0; this.ref.y = g.ry + d.y - g.y0; this.draw();
+  }
   dragEnd() { if (this._drag) { this._drag = null; this.persist(); } }
 
   // ---------- outline extraction ----------
@@ -122,7 +156,7 @@ export class Tracing {
     const k = Math.min(1, 4096 / Math.max(d.w, d.h)), W = Math.round(d.w * k), H = Math.round(d.h * k);
     const c = new OffscreenCanvas(W, H), x = c.getContext('2d');
     const M = this.refMatrix(r); x.setTransform(M[0] * k, M[1] * k, M[2] * k, M[3] * k, M[4] * k, M[5] * k);
-    x.drawImage(r.proc, 0, 0); x.setTransform(1, 0, 0, 1, 0, 0);
+    { const [cx0, cy0, cw, ch] = this.cropPx(r); x.drawImage(r.proc, cx0, cy0, cw, ch, cx0, cy0, cw, ch); } x.setTransform(1, 0, 0, 1, 0, 0);
     const src = x.getImageData(0, 0, W, H).data, L = new Float32Array(W * H);
     for (let i = 0, j = 0; j < L.length; i += 4, j++) L[j] = src[i + 3] ? (.2126 * src[i] + .7152 * src[i + 1] + .0722 * src[i + 2]) * src[i + 3] / 255 + 255 * (1 - src[i + 3] / 255) : 255;
     // light 3x3 blur to suppress noise, then Sobel magnitude
@@ -156,6 +190,8 @@ export class Tracing {
       ${r ? `
       <div id="tr-op"></div><div id="tr-sc"></div><div id="tr-rot"></div>
       <div class="cs-actions"><button data-t="fx">Flip H</button><button data-t="fy">Flip V</button><button data-t="locked" class="${r.locked ? 'on' : ''}">Lock</button></div>
+      <div class="cs-actions"><button id="tr-crop" class="${this.cropping ? 'on' : ''}">${this.cropping ? 'Done cropping' : 'Crop'}</button><button id="tr-uncrop" ${r.crop && (r.crop.l || r.crop.t || r.crop.r < 1 || r.crop.b < 1) ? '' : 'disabled'}>Reset crop</button></div>
+      ${this.cropping ? '<p class="cs-empty">Drag on the canvas near an edge of the reference to crop it. The image itself is kept, so you can undo the crop any time.</p>' : ''}
       <h3>Adjust</h3>
       <div class="cs-actions"><button data-t="gray" class="${r.gray ? 'on' : ''}">Grayscale</button><button id="tr-light" class="${this.lightbox ? 'on' : ''}">Lightbox</button><button id="tr-ab">Hold: before/after</button></div>
       <div id="tr-con"></div><div id="tr-thr"></div>
@@ -175,7 +211,9 @@ export class Tracing {
     new Slider($('#tr-gs'), { label: 'Grid size', min: 16, max: 512, step: 8, value: this.grid.size, format: (v) => `${v} px`, oninput: (v) => { this.grid.size = v; this.draw(); }, onchange: () => this.persist() });
     if (!r) return;
     const upd = (redo) => { if (redo) this.process(r); this.draw(); };
-    $('#tr-move').onclick = () => this.setMoving(!this.moving);
+    $('#tr-move').onclick = () => { this.setCropping(false); this.setMoving(!this.moving); };
+    $('#tr-crop').onclick = () => { if (this.cropping) { this.setCropping(false); this.persist(); } else this.setCropping(true); };
+    $('#tr-uncrop').onclick = () => this.resetCrop();
     $('#tr-fit').onclick = () => { const d = this.e.doc; Object.assign(r, { x: d.w / 2, y: d.h / 2, rot: 0, s: Math.min(d.w * .9 / r.src.width, d.h * .9 / r.src.height) }); this.render(); this.draw(); this.persist(); };
     new Slider($('#tr-op'), { label: 'Opacity', min: 0, max: 100, step: 1, value: Math.round(r.opacity * 100), format: (v) => `${v}%`, oninput: (v) => { r.opacity = v / 100; upd(); }, onchange: () => this.persist() });
     new Slider($('#tr-sc'), { label: 'Scale', min: 2, max: 400, step: 1, value: Math.round(r.s * 100), format: (v) => `${v}%`, oninput: (v) => { r.s = v / 100; upd(); }, onchange: () => this.persist() });

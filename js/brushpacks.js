@@ -120,8 +120,9 @@ export const PACK_CATEGORIES = [];
 export function packBrushes() {
   const out = [];
   P.forEach(([cat, icon, base, tips, chars], ci) => {
+    if (cat === 'Colored Pencils') return; // merged into the Pencils collection (brushes.js)
     PACK_ICONS[cat] = icon; PACK_CATEGORIES.push(cat);
-    if (cat === 'Watercolor') return; // replaced by the wet-media Watercolor collection in brushes.js (ids aliased)
+    if (cat === 'Watercolor' || cat === 'Pencils') return; // replaced by the wet-media Watercolor collection in brushes.js (ids aliased)
     tips.forEach(([tn, tp], ti) => chars.forEach(([cn, cp], hi) => {
       const b = { ...base, ...tp, ...cp, id: `p${ci}-${ti}-${hi}`, name: `${tn} ${cn}`, cat };
       if ('shape' in tp && 'shape' in cp && tips.length > 1) b.shape = tp.shape; // tips stay distinct

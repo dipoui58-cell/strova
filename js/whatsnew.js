@@ -1,0 +1,107 @@
+// "What's new in Strova": shown once after each update (version-tracked in localStorage), plus the full
+// update history (Settings → What's new, ⋯ menu, command palette).
+// RELEASE NOTES: add a new entry at the top of RELEASES for every release and bump APP_VERSION.
+const ICON = {
+  sparkle: '<path d="M12 3l1.8 4.9L19 9.6l-4.9 1.8L12 16l-1.8-4.6L5 9.6l5.2-1.7Z"/><path d="M19 3v4M17 5h4"/>',
+  pencil: '<path d="M16.9 3.6a2 2 0 0 1 2.9 2.9L8 18.3 4 19.6l1.3-4Z"/>',
+  radial: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5" fill="currentColor"/>',
+  import: '<path d="M14 3l7 7-9 9-7-7Z"/><path d="M3 21l4-4M10 7l7 7"/>',
+  dual: '<path d="M4 8h16M4 12h16M4 16h16"/><path d="M6 8c2-3 10-3 12 0" />',
+  crop: '<path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/>',
+  split: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/>',
+  shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6Z"/><path d="m9 12 2 2 4-4"/>',
+  bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
+  water: '<path d="M12 2c3 4.5 6 8 6 12a6 6 0 0 1-12 0c0-4 3-7.5 6-12Z"/>',
+  wand: '<path d="m15 4 5 5L9 20l-5-5Z"/><path d="M18 2v3M21 5h-3"/>',
+  grid: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/>',
+  brush: '<path d="M18.4 2.6a2 2 0 0 1 3 3L12 15l-4 1 1-4Z"/><path d="M7 21c-2 0-4-1-4-3 1 0 3-1 3-3a3 3 0 0 1 6 0c0 3-3 6-5 6Z"/>',
+  fix: '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18v3h3l6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4Z"/>',
+  layers: '<path d="m12 2 10 5-10 5L2 7Z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/>',
+};
+export const APP_VERSION = '2.1';
+export const RELEASES = [
+  { version: '2.1', date: '2026-11-30', tagline: 'Your creative workspace just got better.', items: [
+    { tag: 'NEW', icon: 'pencil', title: 'Professional Pencils', desc: '30 pencils with real paper tooth: pressure fills the grain, tilt shades with the side of the lead, graphite builds up. Blending stumps and lifting erasers included.' },
+    { tag: 'NEW', icon: 'radial', title: 'Radial Quick Menu', desc: 'Touch and hold one finger on the canvas. Six customizable actions, always within reach.' },
+    { tag: 'NEW', icon: 'import', title: 'Photoshop Brush Import', desc: 'Bring compatible .ABR brushes (v1, v2, v6+) into Strova, with a report of anything that couldn’t be converted.' },
+    { tag: 'NEW', icon: 'dual', title: 'Dual Brush Engine', desc: 'A second tip masks the first for broken, textured strokes. Brush Settings → Dual brush.' },
+    { tag: 'NEW', icon: 'crop', title: 'Reference Cropping', desc: 'Crop tracing references without changing the original image.' },
+    { tag: 'NEW', icon: 'split', title: 'Split Canvas', desc: 'Two live views of one artwork, each with its own zoom, pan and rotation. Side by side or top and bottom.' },
+    { tag: 'NEW', icon: 'shield', title: 'Crash Recovery', desc: 'Recovery copies while you work, and a restore option if Strova ever closes unexpectedly.' },
+    { tag: 'NEW', icon: 'bell', title: 'What’s New', desc: 'This screen. See every past update in Settings → What’s new.' },
+  ] },
+  { version: '2.0.1', date: '2026-11-30', items: [
+    { tag: 'IMPROVED', icon: 'bell', title: 'Reliable updates', desc: 'Strova checks for updates on its own and shows “A new version is ready – Reload”. Your work is saved first.' },
+  ] },
+  { version: '2.0', date: '2026-11-29', items: [
+    { tag: 'NEW', icon: 'water', title: 'Watercolor engine', desc: 'Real wet-media simulation: wet-on-wet blending, edge darkening, granulation, blooms, lifting. 20 watercolor brushes.' },
+    { tag: 'NEW', icon: 'sparkle', title: 'Command palette, draggable panels, gradients', desc: 'Search every action (⌘K or 🔍), move panels anywhere, gradient fill and gradient map.' },
+    { tag: 'NEW', icon: 'wand', title: 'Magic Wand, Distort, Versions', desc: 'Select by colour, perspective-distort selections, save and restore named versions.' },
+    { tag: 'NEW', icon: 'grid', title: 'Guides, rulers, animation', desc: 'Perspective / isometric / Bangla lettering guides, Drawing Assist, rulers, frame-by-frame animation with GIF and video export.' },
+    { tag: 'FIXED', icon: 'fix', title: 'Apple Pencil taps and pinch zoom', desc: 'Pencil taps reliably press buttons; two-finger pinch zoom is exact.' },
+  ] },
+  { version: '1.7', date: null, items: [
+    { tag: 'NEW', icon: 'brush', title: 'Brush collections and exports', desc: '36 brush collections; WebP, layered PSD and Strova project export; project import.' },
+  ] },
+  { version: '1.4–1.6', date: null, items: [
+    { tag: 'NEW', icon: 'layers', title: 'Masks, groups, custom canvas, smudge & wet paint', desc: 'Layer masks and groups, canvases up to 8192 px with DPI, navigator, Smudge tool, wet mixing, pressure curves.' },
+  ] },
+  { version: '1.1–1.3', date: null, items: [
+    { tag: 'NEW', icon: 'sparkle', title: 'Symmetry, QuickShape, selection, timelapse, Color & Tracing Studio', desc: 'The first Phase 2 tools.' },
+  ] },
+];
+
+const KEY = 'strova.seenVersion';
+const svg = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICON[k] || ICON.sparkle}</svg>`;
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const fmtDate = (d) => (d ? new Date(`${d}T12:00:00`).toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' }) : 'Earlier in Phase 2');
+const seen = () => { try { return localStorage.getItem(KEY); } catch { return APP_VERSION; } };
+export function markSeen() { try { localStorage.setItem(KEY, APP_VERSION); } catch { /* */ } }
+
+function items(list, stagger = true) {
+  return list.map((it, i) => `<div class="wn-item" style="${stagger ? `animation-delay:${80 + i * 45}ms` : 'animation:none'}"><span class="wn-ico">${svg(it.icon)}</span>
+    <div><b>${esc(it.title)} <em class="wn-tag wn-${it.tag.toLowerCase()}">${esc(it.tag)}</em></b><small>${esc(it.desc)}</small></div></div>`).join('');
+}
+
+function sheet(html) {
+  const back = document.createElement('div'); back.className = 'wn-back';
+  back.innerHTML = `<div class="wn-card" role="dialog" aria-modal="true" aria-labelledby="wn-title">${html}</div>`;
+  document.body.append(back);
+  requestAnimationFrame(() => back.classList.add('in'));
+  const close = () => { back.classList.remove('in'); setTimeout(() => back.remove(), 220); };
+  back.addEventListener('click', (ev) => { if (ev.target === back) close(); });
+  return { back, close };
+}
+
+export function showWhatsNew({ release = RELEASES[0] } = {}) {
+  const { back, close } = sheet(`
+    <header class="wn-head"><span class="wn-badge">${svg('sparkle')}</span><div><h2 id="wn-title">What’s new in Strova</h2><p>Version ${esc(release.version)} · ${esc(fmtDate(release.date))}</p></div></header>
+    ${release.tagline ? `<p class="wn-tagline">${esc(release.tagline)}</p>` : ''}
+    <div class="wn-list" data-scroll>${items(release.items)}</div>
+    <button class="wn-go">Start Creating</button>
+    <button class="wn-link">View full release notes</button>`);
+  back.querySelector('.wn-go').onclick = () => { markSeen(); close(); };
+  back.querySelector('.wn-link').onclick = () => { markSeen(); close(); setTimeout(showHistory, 230); };
+  back.addEventListener('click', (ev) => { if (ev.target === back) markSeen(); });
+}
+
+export function showHistory() {
+  const { back, close } = sheet(`
+    <header class="wn-head"><span class="wn-badge">${svg('sparkle')}</span><div><h2 id="wn-title">Update history</h2><p>You’re on version ${esc(APP_VERSION)}</p></div></header>
+    <div class="wn-list wn-hist" data-scroll>${RELEASES.map((r) => `<section><h3>Version ${esc(r.version)} <small>${esc(fmtDate(r.date))}</small></h3>${items(r.items, false)}</section>`).join('')}</div>
+    <button class="wn-go">Done</button>`);
+  back.querySelector('.wn-go').onclick = close;
+}
+
+// Launch: show once per version. Brand-new users (not onboarded yet) don't need a changelog.
+export function maybeShowWhatsNew({ onboarded }) {
+  const s = seen();
+  if (s === APP_VERSION) return;
+  if (!onboarded) { markSeen(); return; }
+  // Wait until no other dialog (e.g. first-run pressure calibration) is open.
+  const t0 = Date.now(), tryShow = () => {
+    const m = document.getElementById('modal'), busy = !!m && !m.hidden;
+    if (busy && Date.now() - t0 < 60000) setTimeout(tryShow, 700); else showWhatsNew();
+  };
+  setTimeout(tryShow, 900);
+}

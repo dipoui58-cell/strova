@@ -1,11 +1,11 @@
 // Strova service worker — cache-first app shell so the app works fully offline.
 // Bump VERSION whenever you deploy changed files.
-const VERSION = 'strova-v15';
+const VERSION = 'strova-v16';
 const SHELL = [
   './', './index.html', './styles.css', './app.js', './manifest.json',
   './js/gl.js', './js/engine.js', './js/history.js', './js/brushes.js', './js/input.js',
   './js/store.js', './js/color.js', './js/editor.js', './js/projects.js', './js/ui.js',
-  './js/slider.js', './js/textures.js', './js/library.js', './js/brushset.js', './js/encoder.worker.js', './js/assist.js', './js/selection.js', './js/timelapse.js', './js/colorstudio.js', './js/tracing.js', './js/canvas.js', './js/brushpacks.js', './js/exporters.js', './js/guides.js', './js/gif.js', './js/animation.js', './js/snapshots.js', './js/commands.js', './js/panels.js', './js/gradients.js', './js/watercolor.js',
+  './js/slider.js', './js/textures.js', './js/library.js', './js/brushset.js', './js/encoder.worker.js', './js/assist.js', './js/selection.js', './js/timelapse.js', './js/colorstudio.js', './js/tracing.js', './js/canvas.js', './js/brushpacks.js', './js/exporters.js', './js/guides.js', './js/gif.js', './js/animation.js', './js/snapshots.js', './js/commands.js', './js/panels.js', './js/gradients.js', './js/watercolor.js', './js/abr.js', './js/radial.js', './js/recovery.js', './js/whatsnew.js',
   './icons/icon.svg', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png',
 ];
 

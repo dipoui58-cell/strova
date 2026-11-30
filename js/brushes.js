@@ -21,7 +21,50 @@ const base = {
   shape: null, grainTex: null, shapeInvert: false, grainInvert: false, flowMul: 1, sizeScale: 1,
   pCurve: null, velocitySize: 0, velocityOpacity: 0, hueJitter: 0, satJitter: 0, briJitter: 0, wetMix: 0, paintLoad: 1,
   ...WC_DEFAULTS,
+  tooth: 0, tiltRound: 0, lift: 0, // pencil engine: paper tooth fill, tilt → side-of-lead ellipse, graphite lifting
+  dualShape: null, dualSize: .5, dualSpacing: .35, dualScatter: .6, dualCount: 1, dualRot: 1, dualMode: 'multiply', // dual brush
 };
+
+// Pencil collection — paper-tooth engine (gl.js FS_DAB u_tooth): pressure fills the paper grain, tilt lays the
+// lead on its side (wider, lighter, grainier ellipse), graphite builds up stroke over stroke, plus blending
+// stumps (wet mix = live smudge) and erasers that lift graphite from the paper's peaks first.
+const PC = (id, name, p) => ({ id, name, cat: 'Pencils', shape: null, grainTex: 'g-tooth', grain: .55, grainScale: .8, tooth: .75, angleMode: 'azimuth', tiltRound: .55, spacing: .07, pressureSize: .25, pressureOpacity: .75, tiltSize: 1.6, tiltOpacity: .45, taper: .15, smoothing: .2, buildup: 'over', defaultSize: 22, ...p });
+const PENCILS = [
+  PC('pc-4h', 'Pencil 4H', { hardness: .85, maxSize: 10, flowMul: .32, tooth: .9, grainTex: 'g-smooth', grainScale: 0.51, tiltSize: .8 }),
+  PC('pc-2h', 'Pencil 2H', { hardness: .78, maxSize: 12, flowMul: .45, tooth: .85, grainTex: 'g-smooth', grainScale: 0.58 }),
+  PC('pc-hb', 'Pencil HB', { hardness: .65, maxSize: 15, flowMul: .62, tooth: .78 }),
+  PC('pc-2b', 'Pencil 2B', { hardness: .55, maxSize: 18, flowMul: .75, tooth: .7 }),
+  PC('pc-4b', 'Pencil 4B', { hardness: .45, maxSize: 22, flowMul: .85, tooth: .62, grainScale: 0.96 }),
+  PC('pc-6b', 'Pencil 6B', { hardness: .38, maxSize: 26, flowMul: .92, tooth: .55, grainScale: 1.02, grain: .65 }),
+  PC('pc-8b', 'Pencil 8B', { hardness: .3, maxSize: 32, flowMul: 1, tooth: .48, grainScale: 1.12, grain: .7, grainTex: 'g-paper' }),
+  PC('pc-mech3', 'Mechanical 0.3', { shape: null, hardness: .9, maxSize: 4, flowMul: .55, tooth: .8, grainTex: 'g-smooth', grainScale: 0.45, tiltSize: 0, tiltRound: 0, pressureSize: .1, taper: 0, smoothing: .35 }),
+  PC('pc-mech5', 'Mechanical 0.5', { shape: null, hardness: .88, maxSize: 7, flowMul: .62, tooth: .75, grainTex: 'g-smooth', grainScale: 0.51, tiltSize: 0, tiltRound: 0, pressureSize: .1, taper: 0, smoothing: .3 }),
+  PC('pc-mech7', 'Mechanical 0.7 2B', { shape: null, hardness: .82, maxSize: 10, flowMul: .78, tooth: .65, tiltSize: .2, tiltRound: .2, pressureSize: .12, taper: 0, smoothing: .3 }),
+  PC('pc-clutch', 'Clutch Lead 2mm', { hardness: .6, maxSize: 20, flowMul: .8, tooth: .65, tiltSize: 2.6, tiltRound: .7, tiltOpacity: .55 }),
+  PC('pc-sketch', 'Sketching Pencil', { hardness: .55, maxSize: 18, flowMul: .7, tooth: .7, angleJitter: .25, velocitySize: .35, velocityOpacity: .3, smoothing: .1, taper: .3 }),
+  PC('pc-shade', 'Shading Pencil', { hardness: .3, maxSize: 60, defaultSize: 35, flowMul: .32, tooth: .85, grainScale: 0.96, tiltSize: 3, tiltRound: .8, tiltOpacity: .6, pressureOpacity: .85, spacing: .05 }),
+  PC('pc-flat', 'Flat Sketch Pencil', { shape: 'square', roundness: .3, angleMode: 'direction', hardness: .7, maxSize: 26, flowMul: .75, tooth: .7, tiltRound: 0, tiltSize: .6 }),
+  PC('pc-stick', 'Graphite Stick', { shape: 'chalk', hardness: .45, maxSize: 90, defaultSize: 40, flowMul: .7, tooth: .75, grainScale: 1.12, tiltSize: 2.2, tiltRound: .75, spacing: .05 }),
+  PC('pc-woodless', 'Woodless Graphite', { hardness: .4, maxSize: 40, flowMul: .9, tooth: .58, grainTex: 'g-paper', grainScale: 1.12, grain: .7, tiltSize: 2.4, tiltRound: .7 }),
+  PC('pc-powder', 'Graphite Powder', { shape: null, hardness: 0, maxSize: 260, defaultSize: 45, flowMul: .1, tooth: .5, grain: .45, grainTex: 'g-paper', grainScale: 1.6, angleMode: 'fixed', tiltRound: 0, tiltSize: .5, pressureOpacity: .9, spacing: .06, taper: 0 }),
+  PC('pc-stump', 'Blending Stump', { shape: null, hardness: .25, maxSize: 70, defaultSize: 35, wetMix: 1, tooth: 0, grain: 0, angleMode: 'fixed', tiltRound: 0, tiltSize: 1, pressureOpacity: .8, spacing: .05, taper: 0 }),
+  PC('pc-tortillon', 'Tortillon', { shape: null, hardness: .45, maxSize: 22, wetMix: 1, tooth: 0, grain: 0, angleMode: 'fixed', tiltRound: 0, tiltSize: .4, pressureOpacity: .85, spacing: .05, taper: .1 }),
+  PC('pc-kneaded', 'Kneaded Eraser', { shape: null, lift: 1, hardness: .35, maxSize: 70, defaultSize: 35, flowMul: .35, tooth: .6, grainScale: 0.8, angleMode: 'fixed', tiltRound: 0, tiltSize: .5, pressureOpacity: .9, taper: 0 }),
+  PC('pc-precise', 'Precision Eraser', { shape: null, lift: 1, hardness: .95, maxSize: 14, flowMul: 1, tooth: 0, grain: 0, angleMode: 'fixed', tiltRound: 0, tiltSize: 0, pressureOpacity: .2, pressureSize: .2, taper: 0, smoothing: .35 }),
+  PC('pc-charcoal', 'Charcoal Pencil', { hardness: .4, maxSize: 26, flowMul: .95, tooth: .6, grainTex: 'g-charcoal', grainScale: 0.96, grain: .75, tiltRound: .6 }),
+  PC('cp-wax', 'Colored Pencil Wax', { hardness: .55, maxSize: 20, flowMul: .8, tooth: .78, grainTex: 'g-tooth', grainScale: 0.7, grain: .6 }),
+  PC('cp-oil', 'Colored Pencil Oil', { hardness: .7, maxSize: 18, flowMul: .75, tooth: .7, grainTex: 'g-fine', grainScale: 0.96, grain: .45 }),
+  PC('cp-layer', 'Colored Pencil Layering', { hardness: .55, maxSize: 22, flowMul: .4, tooth: .85, pressureOpacity: .85 }),
+  PC('cp-burnish', 'Colored Pencil Burnish', { hardness: .5, maxSize: 22, flowMul: 1, tooth: .35, grain: .25, pressureOpacity: .5, buildup: 'max' }),
+  PC('cp-watercolor', 'Watercolor Pencil (dry)', { hardness: .5, maxSize: 20, flowMul: .7, tooth: .8, grainTex: 'g-paper', grainScale: 0.83, grain: .6 }),
+  PC('cp-pastel', 'Pastel Pencil', { shape: 'chalk', hardness: .45, maxSize: 26, flowMul: .85, tooth: .72, grainTex: 'g-paper', grainScale: 1.02, grain: .7 }),
+  PC('cp-grainy', 'Colored Pencil Grainy', { hardness: .5, maxSize: 22, flowMul: .8, tooth: .82, grainTex: 'g-laid', grainScale: 0.77, grain: .7 }),
+  PC('cp-fine', 'Colored Pencil Fine', { shape: null, hardness: .85, maxSize: 8, flowMul: .75, tooth: .7, grainTex: 'g-fine', grainScale: 0.64, tiltRound: .3, tiltSize: .5, taper: .25, smoothing: .35 }),
+];
+// Old Pencils / Colored Pencils pack ids (p0-tip-char, p1-tip-char) open the closest new pencil.
+const PENCIL_LEGACY = {};
+['pc-2h', 'pc-hb', 'pc-4b', 'pc-8b'].forEach((tip, t) => ['', 'pc-sketch', 'pc-shade'].forEach((ch, c) => { PENCIL_LEGACY[`p0-${t}-${c}`] = ch || tip; }));
+['cp-wax', 'cp-oil', 'cp-watercolor'].forEach((tip, t) => ['cp-fine', 'cp-layer', 'cp-burnish', 'cp-grainy'].forEach((ch, c) => { PENCIL_LEGACY[`p1-${t}-${c}`] = c === 0 && t > 0 ? tip : ch; }));
 
 // Watercolor collection — wet-media engine (watercolor.js). Every brush differs in its simulation:
 // water, pigment, drying time, diffusion, edge darkening, granulation, absorption, dry-brush, blooms, glaze, lift.
@@ -116,14 +159,14 @@ const BUNDLED = [
   { id: 'foliage', name: 'Foliage', cat: 'Nature', shape: 'bristle', angleJitter: 2, scatter: 1, sizeJitter: .6, opacityJitter: .4, spacing: .3, pressureSize: .4, maxSize: 200, defaultSize: 45, taper: 0 },
 ];
 
-BUNDLED.push(...WATERCOLOR, ...packBrushes()); CATEGORIES.unshift(...PACK_CATEGORIES); // Phase 2 collections first
+BUNDLED.push(...PENCILS, ...WATERCOLOR, ...packBrushes()); CATEGORIES.unshift(...PACK_CATEGORIES); // Phase 2 collections first
 const DEFAULTS = new Map(BUNDLED.map((b) => [b.id, { ...base, ...b }]));
 export const BRUSHES = [...DEFAULTS.values()].map((b) => ({ ...b }));
 export const BRUSH_REV = { n: 0 }; // bumps whenever any brush changes (preview cache key)
 
 export const ERASER_DEFAULT = 'round';
 
-export function getBrush(id) { id = WC_LEGACY[id] || id; return BRUSHES.find((b) => b.id === id) || BRUSHES[0]; }
+export function getBrush(id) { id = WC_LEGACY[id] || PENCIL_LEGACY[id] || id; return BRUSHES.find((b) => b.id === id) || BRUSHES[0]; }
 export function brushesIn(cat) { return BRUSHES.filter((b) => b.cat === cat); }
 export function allCategories() { return BRUSHES.some((b) => b.cat === IMPORTED) ? [...CATEGORIES, IMPORTED] : CATEGORIES; }
 
@@ -257,7 +300,7 @@ export class StrokeBuilder {
       }
       const o = this.n * DAB_FLOATS;
       this.out[o] = x; this.out[o + 1] = y; this.out[o + 2] = s; this.out[o + 3] = Math.min(1, a);
-      this.out[o + 4] = ang; this.out[o + 5] = b.roundness;
+      this.out[o + 4] = ang; this.out[o + 5] = Math.max(.08, b.roundness * (1 - (b.tiltRound || 0) * tilt));
       this.n++;
       const rad = s * .5 + 2, bb = this.bounds;
       if (x - rad < bb[0]) bb[0] = x - rad; if (y - rad < bb[1]) bb[1] = y - rad;

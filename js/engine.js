@@ -21,7 +21,9 @@ export class Engine {
     this.canvas = canvas;
     this.g = new GL(canvas);
     this.history = new History({ limit: 100 });
-    this.view = { zoom: 1, rot: 0, x: 0, y: 0, flip: false };
+    // Split canvas: two independent views of the same artwork. View coordinates are canvas-wide css px;
+    // each pane is just a scissor rectangle, so every docToScreen / gesture keeps working unchanged.
+    this.views = [{ zoom: 1, rot: 0, x: 0, y: 0, flip: false }, null]; this.pane = 0; this.split = null;
     this.gray = false;
     this.doc = null;
     this.stroke = null;
@@ -70,7 +72,7 @@ export class Engine {
     this.wet.free();
     for (const l of this.doc.layers) g.free(l.t);
     for (const c of this.history.stack) c.dispose?.();
-    [this.mask, this.work, this.compA, this.compB, this.gA, this.gB, this.backup].forEach((t) => g.free(t)); this.backup = null;
+    [this.mask, this.mask2, this.work, this.compA, this.compB, this.gA, this.gB, this.backup].forEach((t) => g.free(t)); this.backup = null; this.mask2 = null;
     this.history.clear();
     this.doc = null;
   }
@@ -82,6 +84,28 @@ export class Engine {
     let mask = null;
     if (maskImage) { mask = this.g.target(this.doc.w, this.doc.h); this.g.writeImage(mask, maskImage); }
     return { id, name, visible, opacity, blend, alphaLock, clip, locked, group, reference, mask, editMask: false, t };
+  }
+
+  get view() { return this.views[this.pane]; }
+  set view(v) { this.views[this.pane] = v; }
+
+  // css rect of pane i: whole canvas, or a half for 'v' (side by side) / 'h' (top & bottom).
+  paneRect(i = this.pane) {
+    const W = this.canvas.clientWidth || innerWidth, H = this.canvas.clientHeight || innerHeight;
+    if (!this.split) return { x: 0, y: 0, w: W, h: H };
+    return this.split === 'v' ? { x: i ? W / 2 : 0, y: 0, w: W / 2, h: H } : { x: 0, y: i ? H / 2 : 0, w: W, h: H / 2 };
+  }
+  paneAt(sx, sy) { if (!this.split) return 0; const r = this.paneRect(1); return sx >= r.x && sy >= r.y ? 1 : 0; }
+  // Make the pane under (sx, sy) active; returns true if it changed.
+  focusPane(sx, sy) { const p = this.paneAt(sx, sy); if (p === this.pane) return false; this.pane = p; this.onView(this.view); return true; }
+  setSplit(mode) {
+    mode = mode === 'v' || mode === 'h' ? mode : null;
+    if (mode === this.split) return;
+    const was = this.split; this.split = mode;
+    if (mode && !was) { this.views[1] = { ...this.views[0] }; }
+    if (!mode) { this.pane = 0; this.views[1] = null; }
+    for (const i of mode ? [0, 1] : [0]) { const keep = this.pane; this.pane = i; this.fitView(); this.pane = keep; }
+    this.render(); this.onView(this.view);
   }
 
   get layer() { return this.doc?.layers[this.doc.active]; }
@@ -97,20 +121,19 @@ export class Engine {
   }
 
   fitZoom() {
-    const c = this.canvas, d = this.doc; if (!d) return 1;
-    const cw = c.clientWidth || innerWidth, ch = c.clientHeight || innerHeight;
-    return Math.min((cw - 120) / d.w, (ch - 160) / d.h, 4);
+    const d = this.doc; if (!d) return 1;
+    const r = this.paneRect(), m = this.split ? 40 : 120;
+    return Math.min((r.w - m) / d.w, (r.h - (this.split ? 60 : 160)) / d.h, 4);
   }
 
   fitView() {
-    const c = this.canvas, d = this.doc; if (!d) return;
-    const cw = c.clientWidth || innerWidth, ch = c.clientHeight || innerHeight;
-    const z = Math.min((cw - 120) / d.w, (ch - 160) / d.h, 4);
-    Object.assign(this.view, { zoom: z, rot: 0, x: cw / 2, y: ch / 2 + 20 });
+    const d = this.doc; if (!d) return;
+    const r = this.paneRect();
+    Object.assign(this.view, { zoom: this.fitZoom(), rot: 0, x: r.x + r.w / 2, y: r.y + r.h / 2 + (this.split ? 0 : 20) });
     this.viewChanged();
   }
 
-  setZoom(z, cx = this.canvas.clientWidth / 2, cy = this.canvas.clientHeight / 2) {
+  setZoom(z, cx = this.paneRect().x + this.paneRect().w / 2, cy = this.paneRect().y + this.paneRect().h / 2) {
     z = Math.max(.05, Math.min(64, z));
     const v = this.view, k = z / v.zoom;
     v.x = cx + (v.x - cx) * k; v.y = cy + (v.y - cy) * k; v.zoom = z;
@@ -134,8 +157,8 @@ export class Engine {
     return [x + d.w / 2, y + d.h / 2];
   }
 
-  _screenMat() {
-    const v = this.view, d = this.doc, c = Math.cos(v.rot), s = Math.sin(v.rot);
+  _screenMat(v = this.view) {
+    const d = this.doc, c = Math.cos(v.rot), s = Math.sin(v.rot);
     const cw = this.canvas.clientWidth, ch = this.canvas.clientHeight;
     const fx = v.flip ? -1 : 1, z = v.zoom;
     // doc->css: [a c e; b d f]
@@ -202,8 +225,8 @@ export class Engine {
     let src = l.t, mask = l.mask;
     if (withStroke && this.stroke && active && !this.stroke.mix) {
       const s = this.stroke;
-      if (s.target === 'mask' && l.mask) { g.copy(this.work, l.mask); g.applyStroke(this.work, this.mask, [1, 1, 1], s.opacity, s.mode, false, this.sel); mask = this.work; }
-      else { g.copy(this.work, l.t); g.applyStroke(this.work, this.mask, s.rgb, s.opacity, s.mode, l.alphaLock, this.sel); src = this.work; }
+      if (s.target === 'mask' && l.mask) { g.copy(this.work, l.mask); g.applyStroke(this.work, this.mask, [1, 1, 1], s.opacity, s.mode, false, this.sel, s.dualTex); mask = this.work; }
+      else { g.copy(this.work, l.t); g.applyStroke(this.work, this.mask, s.rgb, s.opacity, s.mode, l.alphaLock, this.sel, s.dualTex); src = this.work; }
     } else if (this.floating && active) {
       g.copy(this.work, l.t); g.draw(this.work, this.floating.tex, this.floating.mat, { blend: true }); src = this.work;
     }
@@ -218,8 +241,17 @@ export class Engine {
     const g = this.g, gl = g.gl;
     if (this._compDirty || this.stroke) { this._composite(); this._compDirty = false; }
     g.bind(null);
-    gl.clearColor(...this.clearRGB, 1); gl.clear(gl.COLOR_BUFFER_BIT);
-    g.draw(null, this.compA, this._screenMat(), { gray: this.gray ? 1 : 0, bg: this.doc.bg, screen: 1 });
+    gl.clearColor(...this.clearRGB, 1);
+    if (!this.split) { gl.clear(gl.COLOR_BUFFER_BIT); g.draw(null, this.compA, this._screenMat(), { gray: this.gray ? 1 : 0, bg: this.doc.bg, screen: 1 }); return; }
+    const k = this.canvas.width / (this.canvas.clientWidth || 1), H = this.canvas.height;
+    gl.enable(gl.SCISSOR_TEST);
+    for (const i of [0, 1]) { // same composite, two views
+      const r = this.paneRect(i);
+      gl.scissor(Math.round(r.x * k), Math.round(H - (r.y + r.h) * k), Math.round(r.w * k), Math.round(r.h * k));
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      g.draw(null, this.compA, this._screenMat(this.views[i]), { gray: this.gray ? 1 : 0, bg: this.doc.bg, screen: 1 });
+    }
+    gl.disable(gl.SCISSOR_TEST);
   }
 
   // ---------- strokes ----------
@@ -228,7 +260,8 @@ export class Engine {
     const seed = (Math.random() * 1e9) | 0;
     rgb = jitterColor(rgb, brush, seed);
     const onMask = !!(l.editMask && l.mask), lum = .2126 * rgb[0] + .7152 * rgb[1] + .0722 * rgb[2];
-    const mode = onMask ? (tool === 'eraser' || lum < .5 ? 'erase' : 'paint') : tool === 'eraser' ? 'erase' : (brush.blend === 'add' ? 'add' : 'paint');
+    const lift = tool === 'eraser' || (brush.lift && tool !== 'smudge');
+    const mode = onMask ? (lift || lum < .5 ? 'erase' : 'paint') : lift ? 'erase' : (brush.blend === 'add' ? 'add' : 'paint');
     const wc = !!brush.wc && !onMask && tool !== 'eraser' && tool !== 'smudge';
     if (!wc || this.wet.layerId !== l.id) this.wet.dryNow();
     this.g.clear(this.mask);
@@ -238,7 +271,18 @@ export class Engine {
       pts: [], t0: performance.now(), any: false,
     };
     if (wc) { this.stroke.mix = true; this.stroke.wc = true; this.wet.begin(this.stroke, l); }
+    else if (brush.dualShape && !(brush.wetMix > 0) && tool !== 'smudge') this._beginDual(this.stroke);
     return true;
+  }
+
+  // Dual brush: a second tip stamped along the same path into its own mask, which then masks the primary.
+  _beginDual(s) {
+    const d = this.doc, g = this.g, b = s.brush;
+    if (!this.mask2 || this.mask2.w !== d.w || this.mask2.h !== d.h) { g.free(this.mask2); this.mask2 = g.target(d.w, d.h, true); }
+    g.clear(this.mask2);
+    s.dualBrush = dualBrushOf(b);
+    s.dual = new StrokeBuilder(s.dualBrush, { size: s.size * (b.dualSize || .5), flow: 1, seed: s.seed + 7, streamline: s.streamline });
+    s.dualTex = { tex: this.mask2, mode: b.dualMode };
   }
 
   strokePoint(pt) {
@@ -253,7 +297,12 @@ export class Engine {
     }
     if (s.mix) { this._mixDabs(s, data, count); s.any = true; this.render(); return; }
     if (this.dabTransform) { ({ data, count } = this.dabTransform(data, count, this.doc)); s.full = true; }
-    this.g.dabs(this.mask, data, count, s.brush, s.seed % 1000);
+    this.g.dabs(this.mask, data, count, s.brush, s.seed % 1000, s.builder.flow);
+    if (s.dual) {
+      let { data: d2, count: c2 } = s.dual.add(pt);
+      if (c2 && this.dabTransform) ({ data: d2, count: c2 } = this.dabTransform(d2, c2, this.doc));
+      if (c2) this.g.dabs(this.mask2, d2, c2, s.dualBrush, (s.seed + 7) % 1000, 1);
+    }
     s.any = true;
     this.render();
   }
@@ -264,6 +313,7 @@ export class Engine {
     this.g.clear(this.mask);
     s.builder = new StrokeBuilder(s.brush, { size: s.size, flow: s.flow, seed: s.seed, streamline: 0 });
     s.builder.filters = [];
+    if (s.dual) { this.g.clear(this.mask2); s.dual = new StrokeBuilder(s.dualBrush, { size: s.size * (s.brush.dualSize || .5), flow: 1, seed: s.seed + 7, streamline: 0 }); s.dual.filters = []; }
     s.pts = []; s.any = false;
     if (s.wc) this.wet.restart();
     else if (s.mix) { const l = this.layerById(s.layerId); if (l) this.g.copy(l.t, this.backup); s.prev = null; s.dabN = 0; s.travel = 0; }
@@ -328,9 +378,9 @@ export class Engine {
     } else {
     const key = s.target === 'mask' && l.mask ? 'mask' : 't', tex = l[key];
     const rgb = key === 'mask' ? [1, 1, 1] : s.rgb, lock = key === 'mask' ? false : l.alphaLock;
-    if (this.noHistory) { this.g.applyStroke(tex, this.mask, rgb, s.opacity, s.mode, lock, this.sel); this.dirty(); return; }
+    if (this.noHistory) { this.g.applyStroke(tex, this.mask, rgb, s.opacity, s.mode, lock, this.sel, s.dualTex); this.dirty(); return; }
     const before = this.g.read(tex, ...rect);
-    this.g.applyStroke(tex, this.mask, rgb, s.opacity, s.mode, lock, this.sel);
+    this.g.applyStroke(tex, this.mask, rgb, s.opacity, s.mode, lock, this.sel, s.dualTex);
     const after = this.g.read(tex, ...rect);
     this._pushPixels(l.id, rect, before, after, s.tool, key);
     }
@@ -675,14 +725,20 @@ export class Engine {
     if (brush.wc) return this._previewWet(canvas, brush, size, rgb, opacity, flow);
     const b = new StrokeBuilder(brush, { size, flow, seed: 7 });
     b.filters = [];
+    let b2 = null, db = null;
+    if (brush.dualShape && !(brush.wetMix > 0)) {
+      if (!(this._pvm2?.w === w && this._pvm2?.h === h)) { g.free(this._pvm2); this._pvm2 = g.target(w, h, true); }
+      g.clear(this._pvm2); db = dualBrushOf(brush); b2 = new StrokeBuilder(db, { size: size * (brush.dualSize || .5), flow: 1, seed: 14 }); b2.filters = [];
+    }
     const N = 80;
     for (let i = 0; i <= N; i++) {
       const t = i / N, x = 16 + t * (w - 32), y = h / 2 + Math.sin(t * Math.PI * 2) * h * .22;
       const p = Math.sin(t * Math.PI) * .95 + .05;
       const { data, count } = b.add({ x, y, p, alt: 1.2, az: .8 });
-      if (count) g.dabs(this._pvm, data, count, brush, 7);
+      if (count) g.dabs(this._pvm, data, count, brush, 7, b.flow);
+      if (b2) { const r = b2.add({ x, y, p, alt: 1.2, az: .8 }); if (r.count) g.dabs(this._pvm2, r.data, r.count, db, 14, 1); }
     }
-    g.applyStroke(this._pv, this._pvm, rgb, opacity, brush.blend === 'add' && dark ? 'add' : 'paint');
+    g.applyStroke(this._pv, this._pvm, rgb, opacity, brush.blend === 'add' && dark ? 'add' : 'paint', false, null, b2 ? { tex: this._pvm2, mode: brush.dualMode } : null);
     canvas.getContext('2d').putImageData(toImageData(g.read(this._pv), w, h), 0, 0);
     this.render(); // composite is untouched — just redraw the screen (no full recomposite)
   }
@@ -705,6 +761,13 @@ Engine.prototype._previewWet = function (canvas, brush, size, rgb, opacity, flow
   canvas.getContext('2d').putImageData(toImageData(g.read(layer), w, h), 0, 0);
   this.render();
 };
+
+// Secondary tip for the dual brush (its own shape, size, spacing, scatter, count, rotation; no pressure).
+export function dualBrushOf(b) {
+  return { ...b, shape: b.dualShape, shapeInvert: false, hardness: .7, grain: 0, grainTex: null, tooth: 0, spacing: b.dualSpacing ?? .35, scatter: b.dualScatter ?? .6,
+    count: Math.max(1, Math.round(b.dualCount || 1)), sizeJitter: .35, opacityJitter: 0, angleJitter: b.dualRot ?? 1, angleMode: 'fixed', roundness: 1, tiltRound: 0,
+    pressureSize: 0, pressureOpacity: 0, tiltSize: 0, tiltOpacity: 0, velocitySize: 0, velocityOpacity: 0, taper: 0, sizeScale: 1, flowMul: 1, buildup: 'max', smoothing: b.smoothing, pCurve: null };
+}
 
 // premultiplied RGBA bytes -> straight-alpha ImageData
 export function toImageData(px, w, h) {

@@ -82,6 +82,9 @@ const GEN = {
   'g-wood'() { const n = fbm(207, 4, 3); return pixels((u, v) => { const w = Math.sin((u * 18 + n(u, v) * 6) * Math.PI); return .45 + .55 * ss(-.3, 1, w); }); },
   'g-linen'() { const n = tnoise(208, 128); return pixels((u, v) => .5 + .25 * Math.sin(u * 2 * Math.PI * 48) * Math.sin(v * 2 * Math.PI * 48) + .25 * (n(u, v) - .5) * 2); },
   'g-stone'() { const n = fbm(209, 8, 5), m = fbm(210, 3, 2); return pixels((u, v) => ss(.3, .7, n(u, v)) * (.6 + .4 * m(u, v))); },
+  'g-tooth'() { const n = fbm(211, 24, 3), f = fbm(212, 96, 2); return pixels((u, v) => ss(.18, .82, n(u, v) * .55 + f(u, v) * .45)); }, // cold-press drawing paper
+  'g-smooth'() { const n = fbm(213, 128, 2), m = fbm(214, 12, 2); return pixels((u, v) => ss(.1, .9, n(u, v) * .7 + m(u, v) * .3)); }, // bristol / smooth
+  'g-laid'() { const n = fbm(215, 64, 2); return pixels((u, v) => .55 + .25 * Math.sin(v * Math.PI * 2 * 40) + .35 * (n(u, v) - .5) * 2); }, // laid sketch paper
   'g-dots'() { return pixels((u, v) => { const x = (u * 40) % 1 - .5, y = (v * 40) % 1 - .5; return 1 - ss(.25, .32, Math.hypot(x, y)); }); },
 };
 

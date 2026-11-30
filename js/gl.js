@@ -30,6 +30,7 @@ in vec2 v_local; in float v_alpha; in vec2 v_doc;
 uniform float u_hard; uniform float u_grain; uniform float u_grainScale; uniform float u_seed;
 uniform sampler2D u_shape; uniform float u_useShape; uniform float u_shapeInv;
 uniform sampler2D u_grainTex; uniform float u_useGrainTex; uniform float u_grainInv; uniform vec2 u_grainSize;
+uniform float u_tooth; uniform float u_flowRef;
 out vec4 o;
 float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7)) + u_seed) * 43758.5453); }
 float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
@@ -45,14 +46,22 @@ void main(){
     float edge = max(1. - u_hard, .02);
     a = 1. - smoothstep(1. - edge, 1., d);
   }
+  float n = -1.;
   if (u_useGrainTex > .5) {
-    float n = texture(u_grainTex, v_doc / (u_grainSize * u_grainScale * .25)).r;
+    n = texture(u_grainTex, v_doc / (u_grainSize * u_grainScale * .25)).r;
     if (u_grainInv > .5) n = 1. - n;
-    a *= mix(1., n, u_grain);
-  } else if (u_grain > 0.) {
+  } else if (u_grain > 0. || u_tooth > 0.) {
     vec2 q = v_doc / u_grainScale;
-    float n = vnoise(q) * .6 + vnoise(q * 2.7) * .4;
-    a *= mix(1., smoothstep(.25, .75, n), u_grain);
+    n = smoothstep(.25, .75, vnoise(q) * .6 + vnoise(q * 2.7) * .4);
+  }
+  if (n >= 0.) {
+    if (u_tooth > 0.) {
+      // Paper tooth (pencils): light pressure / tilt only touches the paper's peaks; pressing harder
+      // fills the valleys. Stationary in document space, so layered strokes build up like graphite.
+      float pr = clamp(v_alpha / max(u_flowRef, 1e-3), 0., 1.);
+      float th = mix(u_tooth * .32, u_tooth * 1.1, 1. - pow(pr, .85)) - .08; // hard leads keep tooth even when pressed
+      a *= smoothstep(th - .24, th + .2, n) * mix(1., .35 + .65 * n, u_grain);
+    } else a *= mix(1., n, u_grain);
   }
   a *= v_alpha;
   o = vec4(a);
@@ -62,9 +71,14 @@ void main(){
 const FS_STROKE = `#version 300 es
 precision highp float;
 in vec2 v_uv; uniform sampler2D u_mask; uniform sampler2D u_sel; uniform float u_useSel; uniform vec3 u_color; uniform float u_opacity;
+uniform sampler2D u_mask2; uniform float u_useMask2; uniform int u_dualMode;
 out vec4 o;
 void main(){
   float m = clamp(texture(u_mask, v_uv).r, 0., 1.) * u_opacity;
+  if (u_useMask2 > .5) { // dual brush: the secondary tip's stroke masks the primary
+    float m2 = clamp(texture(u_mask2, v_uv).r, 0., 1.);
+    m = u_dualMode == 1 ? min(m, m2 * u_opacity) : u_dualMode == 2 ? m * clamp(m2 * 2. - .25, 0., 1.) : m * m2;
+  }
   if (u_useSel > .5) m *= texture(u_sel, v_uv).a;
   o = vec4(u_color * m, m);
 }`;
@@ -270,7 +284,7 @@ export class GL {
   }
 
   // Stamp dabs (array of numbers, DAB_STRIDE each) into target mask.
-  dabs(t, data, count, brush, seed) {
+  dabs(t, data, count, brush, seed, flowRef = 1) {
     const gl = this.gl; const { p, u } = this.progs.dab;
     this.bind(t); gl.useProgram(p); gl.bindVertexArray(this.dabVAO);
     gl.uniform2f(u.u_res, t.w, t.h);
@@ -278,6 +292,7 @@ export class GL {
     gl.uniform1f(u.u_grain, brush.grain || 0);
     gl.uniform1f(u.u_grainScale, brush.grainScale || 4);
     gl.uniform1f(u.u_seed, seed || 0);
+    gl.uniform1f(u.u_tooth, brush.tooth || 0); gl.uniform1f(u.u_flowRef, flowRef || 1);
     const sh = this.brushTex(brush.shape, false), gr = this.brushTex(brush.grainTex, true);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, sh ? sh.tex : this.blank); gl.uniform1i(u.u_shape, 0);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, gr ? gr.tex : this.blank); gl.uniform1i(u.u_grainTex, 1);
@@ -298,9 +313,11 @@ export class GL {
   }
 
   // Apply stroke mask onto target. mode: 'paint' | 'erase'
-  applyStroke(t, mask, rgb, opacity, mode, alphaLock = false, sel = null) {
+  applyStroke(t, mask, rgb, opacity, mode, alphaLock = false, sel = null, dual = null) {
     const gl = this.gl; const { p, u } = this.progs.stroke;
     this.bind(t); gl.useProgram(p); gl.bindVertexArray(this.quadVAO);
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, dual ? dual.tex.tex : this.blank); gl.uniform1i(u.u_mask2, 2);
+    gl.uniform1f(u.u_useMask2, dual ? 1 : 0); gl.uniform1i(u.u_dualMode, dual ? ({ darken: 1, contrast: 2 }[dual.mode] || 0) : 0);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, sel ? sel.tex : this.blank); gl.uniform1i(u.u_sel, 1);
     gl.uniform1f(u.u_useSel, sel ? 1 : 0);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, mask.tex); gl.uniform1i(u.u_mask, 0);

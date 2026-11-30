@@ -25,10 +25,11 @@ const SPEC = [
     ['angleJitter', 'Rotation jitter', 0, 2, .01, fmt.pct], ['sizeJitter', 'Size jitter', 0, 1, .01, fmt.pct],
     ['opacityJitter', 'Opacity jitter', 0, 1, .01, fmt.pct], ['hardness', 'Hardness', 0, 1, .01, fmt.pct],
   ]],
-  ['Grain', [['grain', 'Grain depth', 0, 1, .01, fmt.pct], ['grainScale', 'Grain scale', .5, 20, .1, fmt.x]]],
+  ['Grain', [['grain', 'Grain depth', 0, 1, .01, fmt.pct], ['grainScale', 'Grain scale', .5, 20, .1, fmt.x], ['tooth', 'Paper tooth (pressure fills grain)', 0, 1, .01, fmt.pct]]],
   ['Apple Pencil', [
     ['pressureSize', 'Pressure → size', 0, 1, .01, fmt.pct], ['pressureOpacity', 'Pressure → opacity', 0, 1, .01, fmt.pct],
     ['tiltSize', 'Tilt → size', 0, 3, .01, fmt.pct], ['tiltOpacity', 'Tilt → opacity', 0, 1, .01, fmt.pct],
+    ['tiltRound', 'Tilt → side shading', 0, 1, .01, fmt.pct],
   ]],
   ['Dynamics', [
     ['velocitySize', 'Speed → thinner', -1, 1, .01, fmt.pct], ['velocityOpacity', 'Speed → lighter', 0, 1, .01, fmt.pct],
@@ -46,6 +47,7 @@ const SPEC = [
   ['Wet paint', [['wetMix', 'Wet mix (picks up colour)', 0, 1, .01, fmt.pct], ['paintLoad', 'Paint load', .05, 1, .01, fmt.pct]]],
   ['Properties', [['minSize', 'Min size', .5, 50, .5, fmt.px], ['maxSize', 'Max size', 2, 600, 1, fmt.px], ['flowMul', 'Flow limit', .05, 1, .01, fmt.pct]]],
 ];
+const DUAL_TIPS = [[null, 'Off'], ['chalk', 'Chalk'], ['sponge', 'Sponge'], ['splatter', 'Splatter'], ['dry', 'Dry'], ['bristle', 'Bristle'], ['speck', 'Speck'], ['hatch', 'Hatch'], ['cloud', 'Cloud']];
 const CHOICES = [
   ['angleMode', 'Dab angle', [['fixed', 'Fixed'], ['azimuth', 'Pencil'], ['direction', 'Stroke']]],
   ['buildup', 'Build-up', [['over', 'Wet'], ['max', 'Flat']]],
@@ -124,11 +126,47 @@ export class BrushLibrary {
 
   async import(files) {
     if (!files.length) return;
-    let n = 0;
+    let n = 0; const reports = [];
     for (const f of files) {
-      try { n += (await importBrushFile(f)).length; } catch (e) { console.error(e); toast(`${f.name}: ${e.message}`, 3000); }
+      try { const got = await importBrushFile(f); n += got.length; if (got.report) reports.push(got.report); } catch (e) { console.error(e); toast(`${f.name}: ${e.message}`, 3000); }
     }
+    if (reports.length) this.importReport(reports);
     if (n) { toast(`Imported ${n} brush${n > 1 ? 'es' : ''}`); this.cat = IMPORTED; this.ed.renderBrushPanel(); if (!this.el.hidden) this.render(); }
+  }
+
+  // Dual brush: pick a secondary tip; its stroke masks the primary stroke.
+  dualSection(id, body) {
+    const b = getBrush(id);
+    if (b.wc || b.wetMix > 0) return; // wet media have their own engines
+    const h = document.createElement('h3'); h.textContent = 'Dual brush'; body.append(h);
+    const row = document.createElement('div'); row.className = 'bs-choice bs-dual';
+    row.innerHTML = '<span>Secondary tip</span><div class="seg"></div>';
+    for (const [v, l] of DUAL_TIPS) {
+      const btn = document.createElement('button'); btn.textContent = l; btn.classList.toggle('active', (b.dualShape || null) === v);
+      btn.onclick = () => { this.change('dualShape', v); this.openSettings(id); };
+      row.querySelector('.seg').append(btn);
+    }
+    body.append(row);
+    if (!b.dualShape) return;
+    const mode = document.createElement('div'); mode.className = 'bs-choice';
+    mode.innerHTML = '<span>Mode</span><div class="seg"></div>';
+    for (const [v, l] of [['multiply', 'Multiply'], ['darken', 'Darken'], ['contrast', 'Contrast']]) {
+      const btn = document.createElement('button'); btn.textContent = l; btn.classList.toggle('active', b.dualMode === v);
+      btn.onclick = () => { this.change('dualMode', v); mode.querySelectorAll('button').forEach((x) => x.classList.toggle('active', x === btn)); };
+      mode.querySelector('.seg').append(btn);
+    }
+    body.append(mode);
+    for (const [key, label, min, max, step, format] of [['dualSize', 'Size (× main tip)', .1, 2, .01, fmt.x], ['dualSpacing', 'Spacing', .05, 2, .01, fmt.pct], ['dualScatter', 'Scatter', 0, 3, .01, fmt.pct], ['dualCount', 'Count', 1, 8, 1, fmt.int], ['dualRot', 'Rotation jitter', 0, 2, .01, fmt.pct]]) {
+      const d = document.createElement('div'); body.append(d);
+      new Slider(d, { label, min, max, step, value: b[key] ?? min, format, oninput: (v) => this.change(key, v) });
+    }
+  }
+
+  // What an .abr import converted, what it skipped and why.
+  importReport(reports) {
+    const rows = reports.map((r) => `<h3>${esc(r.file)} <small>ABR v${esc(r.version)}</small></h3>` + (r.items.length ? r.items.map((it) =>
+      `<div class="abr-row ${it.ok ? '' : 'bad'}"><b>${it.ok ? '✓' : '✕'} ${esc(it.name)}</b>${it.notes.length ? `<small>${it.ok ? 'Not converted: ' : ''}${it.notes.map(esc).join(' · ')}</small>` : '<small>Fully converted</small>'}</div>`).join('') : '<p>No brushes found in this file.</p>')).join('');
+    modal(`<h2>Photoshop brush import</h2><div class="abr-report" data-scroll>${rows}</div><div class="actions"><button class="btn-primary" data-close>Done</button></div>`);
   }
 
   // ---------- settings sheet ----------
@@ -157,7 +195,8 @@ export class BrushLibrary {
         new Slider(d, { label, min, max, step, value: b[key] ?? min, format, oninput: (v) => this.change(key, v) });
       }
     }
-    const toggles = [];
+    this.dualSection(id, body);
+    const toggles = [['lift', 'Lift mode (erases, e.g. kneaded eraser)']];
     if (b.shape) toggles.push(['shapeInvert', 'Invert shape']);
     if (b.grainTex) toggles.push(['grainInvert', 'Invert grain']);
     for (const [key, label] of toggles) {

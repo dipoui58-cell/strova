@@ -249,3 +249,39 @@ Each one uses different simulation settings. The old watercolor brush IDs (`wash
 Opacity, flow, and Apple Pencil pressure, tilt and curve use the existing controls.
 
 **Assets:** all paper and tip textures are generated procedurally in code. No third-party brush files were imported, so there are no licence or attribution requirements.
+
+## Version 2.1: pencils, quick menu, ABR import, dual brush, crop, split canvas, recovery, What's New
+- **Pencil engine:** a paper-tooth model in the dab shader (`u_tooth`).
+  - Light pressure or tilt only touches the paper's peaks; pressing harder fills the valleys. Hard leads keep some tooth even at full pressure.
+  - The grain is fixed to the paper, so layered strokes build up like graphite.
+  - Tilting lays the lead on its side for wide, soft shading (`tiltRound`).
+  - `lift` brushes erase, for kneaded and precision erasers.
+  - Three new procedural papers: `g-tooth`, `g-smooth`, `g-laid`.
+- **Pencils collection (30 brushes):**
+  - Graphite: 4H, 2H, HB, 2B, 4B, 6B and 8B pencils; Mechanical 0.3, 0.5 and 0.7; Clutch 2mm; Sketching, Shading and Flat Sketch pencils; Graphite Stick, Woodless Graphite, Graphite Powder; Charcoal Pencil.
+  - Blending and lifting: Blending Stump, Tortillon, Kneaded Eraser, Precision Eraser.
+  - Colored: Wax, Oil, Layering, Burnish, Watercolor (dry), Pastel, Grainy, Fine.
+  - The old Pencils and Colored Pencils pack IDs open the closest new pencil.
+- **Radial quick menu:** touch and hold one finger still on the canvas for about 0.45 s.
+  - Six slots, customizable from the ⚙ in the centre. Brush size and opacity open an inline slider.
+  - Optionally, two-finger tap can open it instead of undo. The default stays undo, and Pencil strokes and QuickShape are unaffected.
+- **Photoshop .ABR import** (`js/abr.js`):
+  - Supported formats: v1 and v2 (computed and sampled brushes), and v6 and later (`samp` tips, raw or RLE, 8- and 16-bit; `desc` presets).
+  - Mapped settings: name, diameter, spacing, angle, roundness and hardness; size, angle and opacity jitter; pen pressure; scatter and count; colour jitter (applied per stroke); noise; sampled dual brushes.
+  - Reported as not converted: texture patterns, wet edges, airbrush build-up, brush pose, roundness jitter and missing tips.
+  - Tested with ABR files generated in the v2 and v6.2 layouts; not yet tested with a wide range of real Photoshop files.
+- **Dual brush:** a secondary tip (chalk, sponge, splatter, dry, bristle, speck, hatch, cloud, or an imported tip) is stamped along the same path into its own mask, which masks the primary stroke.
+  - Modes: Multiply, Darken or Contrast.
+  - Controls: size, spacing, scatter, count and rotation, under Brush Settings → Dual brush.
+  - Not applied to wet-paint or watercolor brushes.
+- **Tracing reference crop:** Crop, then drag near an edge of the reference. The crop is stored with the reference and the image is kept. "Reset crop" undoes it. Outline extraction respects the crop.
+- **Split canvas:** ⋯ menu or command palette, side by side or top and bottom.
+  - The same artwork appears in two live views, each with its own zoom, pan and rotation.
+  - Touching a side makes it active. Guides and references are drawn for the active side.
+- **Crash recovery** (`js/recovery.js`):
+  - A session marker records the open artwork, unsaved changes and any save in progress.
+  - A recovery copy is saved once a minute while you edit, separate from autosave.
+  - After an unexpected exit, Strova offers the last autosave or the recovery copy, which opens as a new artwork.
+  - Recovery copies are hidden from Versions and deleted when the artwork is closed normally.
+- **What's New** (`js/whatsnew.js`): shown once per version, with release notes and NEW, IMPROVED and FIXED badges. The full history is under Settings → What's new, the ⋯ menu and the command palette.
+  - **For every future release:** add an entry at the top of `RELEASES`, bump `APP_VERSION`, and bump `VERSION` in `sw.js`.

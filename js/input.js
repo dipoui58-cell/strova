@@ -5,7 +5,7 @@
 
 const PALM_WINDOW = 350;    // ms after pen activity during which touches are ignored
 const PALM_SIZE = 70;       // css px contact width treated as a palm
-const TAP_TIME = 280, TAP_MOVE = 14;
+const TAP_TIME = 280, TAP_MOVE = 14, HOLD_TIME = 450; // one still finger held this long → longPress (quick menu)
 
 function tiltToAngles(e) {
   if (typeof e.altitudeAngle === 'number' && e.pointerType === 'pen') return { alt: e.altitudeAngle, az: e.azimuthAngle || 0 };
@@ -72,8 +72,11 @@ export class Input {
     if ((e.width || 0) > PALM_SIZE) return;
     this.cap(e);
     this.touches.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY });
-    if (this.touches.size === 1) { this.tap = { t0: now, max: 1, moved: false }; this.blockFingerDraw = false; }
-    else if (this.tap) this.tap.max = Math.max(this.tap.max, this.touches.size);
+    if (this.touches.size === 1) {
+      this.tap = { t0: now, max: 1, moved: false, sx: e.clientX - this.rect.left, sy: e.clientY - this.rect.top, cx: e.clientX, cy: e.clientY }; this.blockFingerDraw = false;
+      clearTimeout(this.holdTimer);
+      if (this.h.longPress && this.h.holdEnabled?.() !== false) this.holdTimer = setTimeout(() => this.hold(), HOLD_TIME);
+    } else { clearTimeout(this.holdTimer); if (this.tap) this.tap.max = Math.max(this.tap.max, this.touches.size); }
 
     if (this.touches.size === 1 && this.h.fingerMode() === 'draw' && !this.blockFingerDraw) {
       this.drawId = e.pointerId; this.drawKind = 'touch'; this.drawStartT = now;
@@ -102,7 +105,7 @@ export class Input {
     if (!t) return;
     e.preventDefault();
     t.x = e.clientX; t.y = e.clientY;
-    if (this.tap && Math.hypot(t.x - t.x0, t.y - t.y0) > TAP_MOVE) this.tap.moved = true;
+    if (this.tap && Math.hypot(t.x - t.x0, t.y - t.y0) > TAP_MOVE) { this.tap.moved = true; clearTimeout(this.holdTimer); }
     if (this.gesture) this.updateGesture();
   }
 
@@ -124,9 +127,19 @@ export class Input {
     if (this.touches.size === 0) this.finishTap(e.timeStamp);
   }
 
+  // A still single finger held down: cancel any finger stroke it started and open the quick menu.
+  hold() {
+    const t = this.tap;
+    if (!t || t.moved || t.max !== 1 || this.touches.size !== 1 || this.gesture || this.penDown) return;
+    if (this.drawKind === 'touch') { this.h.drawCancel(); this.drawId = null; this.drawKind = null; }
+    this.tap = null; this.blockFingerDraw = true;
+    this.h.longPress({ x: t.cx, y: t.cy, sx: t.sx, sy: t.sy });
+  }
+
   finishTap(now) {
+    clearTimeout(this.holdTimer);
     const t = this.tap; this.tap = null;
-    if (t && !t.moved && now - t.t0 < TAP_TIME && t.max >= 2) this.h.tap(t.max);
+    if (t && !t.moved && now - t.t0 < TAP_TIME && t.max >= 2) this.h.tap(t.max, { x: t.cx, y: t.cy });
   }
 
   _geo() {

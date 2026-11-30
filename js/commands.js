@@ -30,6 +30,10 @@ function buildCommands(ed) {
   add('View', 'Focus mode', () => ed.el.classList.add('ui-hidden'), 'hide interface');
   add('View', 'Navigator', () => { ed.prefs.navigator = !ed.prefs.navigator; ed.savePrefs(); ed.applyUiPrefs(); }, 'minimap');
   add('View', 'Rulers', () => { ed.prefs.rulers = !ed.prefs.rulers; ed.savePrefs(); ed.drawGuides(); });
+  add('View', 'Split canvas: side by side', () => ed.toggleSplit(ed.engine.split === 'v' ? null : 'v'), 'two views compare');
+  add('View', 'Split canvas: top & bottom', () => ed.toggleSplit(ed.engine.split === 'h' ? null : 'h'), 'two views compare');
+  add('View', 'Quick menu (radial)', () => ed.radial.open({ x: innerWidth / 2, y: innerHeight / 2 }), 'radial wheel pie');
+  add('View', 'Customize quick menu…', () => ed.radial.customize(), 'radial wheel');
   add('View', 'Reset panel positions', () => ed.panels.reset(), 'layout move');
   add('View', 'Left-handed layout', () => { ed.prefs.leftHanded = !ed.prefs.leftHanded; ed.savePrefs(); ed.applyUiPrefs(); });
   // Guides & assist
@@ -52,6 +56,8 @@ function buildCommands(ed) {
     add('Export', `Export ${n}`, run, `share save ${k || ''}`);
   add('Export', 'Timelapse video 9:16', () => ed.exportTimelapse('9:16'), 'reels replay');
   add('Export', 'Watermark…', () => ed.watermarkDialog());
+  add('Project', 'What’s new in Strova', () => import('./whatsnew.js').then((m) => m.showWhatsNew()), 'release notes update changelog');
+  add('Project', 'Update history', () => import('./whatsnew.js').then((m) => m.showHistory()), 'release notes changelog version');
   add('Project', 'Back to projects', () => ed.app.showProjects(), 'gallery home');
   // Brushes (every brush, searchable by name or collection)
   for (const cat of allCategories()) for (const b of brushesIn(cat)) add('Brush', b.name, () => { ed.setTool('brush'); ed.selectBrush(b.id); toast(b.name, 800); }, cat);

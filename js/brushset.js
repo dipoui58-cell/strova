@@ -11,6 +11,7 @@ import { store } from './store.js';
 import { addCustomBrush, removeCustomBrush, BRUSH_KEYS } from './brushes.js';
 import { zipStore } from './colorstudio.js';
 import { download } from './ui.js';
+import { parseABR, abrToRecords } from './abr.js';
 
 // ---------- zip ----------
 export async function unzip(buf) {
@@ -132,6 +133,7 @@ async function install(rec) {
   const def = { ...rec.def };
   if (rec.shapeBlob) { const r = registerTexture(`img:${def.id}:shape`, await bitmap(rec.shapeBlob), 256); def.shape = `img:${def.id}:shape`; if (def.shapeInvert === undefined) def.shapeInvert = r.invert; }
   if (rec.grainBlob) { registerTexture(`img:${def.id}:grain`, await bitmap(rec.grainBlob), 512); def.grainTex = `img:${def.id}:grain`; }
+  if (rec.dualBlob) { registerTexture(`img:${def.id}:dual`, await bitmap(rec.dualBlob), 256); def.dualShape = `img:${def.id}:dual`; }
   return addCustomBrush(def);
 }
 
@@ -164,6 +166,14 @@ export async function saveCustomBrushDef(brush) {
 /** Import one File. Returns the installed brush objects. */
 export async function importBrushFile(file) {
   const lower = file.name.toLowerCase();
+  if (lower.endsWith('.abr')) { // Photoshop brushes: real parser, unsupported properties are reported
+    const parsed = parseABR(await file.arrayBuffer());
+    const { recs, report, version } = await abrToRecords(parsed, file.name.replace(/\.\w+$/, ''), uid);
+    if (recs.length) await saveRecs(recs);
+    const out = []; for (const r of recs) out.push(await install(r));
+    out.report = { file: file.name, version, items: report };
+    return out;
+  }
   if (file.type.startsWith('image/') || /\.(png|jpe?g|webp)$/.test(lower)) {
     const rec = { def: { id: uid(), name: file.name.replace(/\.\w+$/, '').slice(0, 28), ...mapSettings({}), spacing: .15, angleJitter: 0 }, shapeBlob: file };
     await saveRecs([rec]); return [await install(rec)];

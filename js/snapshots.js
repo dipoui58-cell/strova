@@ -15,13 +15,13 @@ async function folder(projectId, create) {
 }
 
 export const snapshots = {
-  async list(projectId) { return (await store.listSnapshots(projectId)).sort((a, b) => b.t - a.t); },
+  async list(projectId, { all = false } = {}) { return (await store.listSnapshots(projectId)).filter((r) => all || !r.recovery).sort((a, b) => b.t - a.t); },
 
-  async save(editor, name, { auto = false, imageDataToBlob } = {}) {
-    await editor.save();
+  async save(editor, name, { auto = false, imageDataToBlob, recovery = false, skipSave = false } = {}) {
+    if (!skipSave) await editor.save();
     const p = editor.project, blob = await exportProject(editor, imageDataToBlob, { strokes: false });
     const key = crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
-    const rec = { key, projectId: p.id, name, t: Date.now(), auto, size: blob.size, thumb: p.thumb, layers: editor.engine.doc.layers.length, where: 'idb' };
+    const rec = { key, projectId: p.id, name, t: Date.now(), auto, recovery, size: blob.size, thumb: p.thumb, layers: editor.engine.doc.layers.length, where: 'idb' };
     if (OPFS) {
       try {
         const fh = await (await folder(p.id, true)).getFileHandle(`${key}.strova`, { create: true });
@@ -30,6 +30,7 @@ export const snapshots = {
     }
     if (rec.where === 'idb') rec.blob = blob;
     await store.putSnapshot(rec);
+    if (recovery) { for (const r of (await this.list(p.id, { all: true })).filter((x) => x.recovery && x.key !== key)) await this.remove(r); }
     if (auto) { const autos = (await this.list(p.id)).filter((r) => r.auto); for (const r of autos.slice(AUTO_KEEP)) await this.remove(r); }
     return rec;
   },

@@ -17,6 +17,8 @@ import { exportFlat, exportPSD, carouselSlides, exportProject } from './exporter
 import { Palette } from './color.js';
 import { GUIDE_TYPES, RULER_UNITS, defaultGuide, isPersp, resetVps, vpsDoc, drawGuide, drawRulers, Snapper } from './guides.js';
 import { Animation } from './animation.js';
+import { Recovery } from './recovery.js';
+import { RadialMenu } from './radial.js';
 import { CommandPalette } from './commands.js';
 import { Panels } from './panels.js';
 import { Gradients } from './gradients.js';
@@ -49,6 +51,8 @@ export class Editor {
     this.gradients = new Gradients(this);
     this.panels = new Panels(this);
     this.cmdk = new CommandPalette(this);
+    this.radial = new RadialMenu(this);
+    this.recovery = new Recovery(this, imageDataToBlob);
     $('#tb-cmd').onclick = () => this.cmdk.open();
     this.guide = defaultGuide();
     $('#guide-bar').onclick = (ev) => { const b = ev.target.closest('[data-gb]'); if (!b) return; if (b.dataset.gb === 'reset') { resetVps(this.guide); this.scheduleSave(); this.drawGuides(); } else { this.setGuideEdit(false); this.engine.fitView(); } };
@@ -89,10 +93,12 @@ export class Editor {
     this.renderLayers(); this.refreshThumbs(true); this.updateUndo();
     if (!p.layers?.length) { this.engine.doc.layers.forEach((l) => this.dirtyLayers.add(l.id)); this.scheduleSave(0); }
     if (!(await store.get('calibration', null))) setTimeout(() => this.calibrate(true), 400);
+    this.recovery.start(p);
     return true;
   }
 
   scheduleSave(delay = 400) {
+    this.recovery?.changed();
     clearTimeout(this.saveTimer);
     this.saveTimer = setTimeout(() => this.save(), delay);
   }
@@ -101,6 +107,7 @@ export class Editor {
     if (!this.project || !this.engine.doc) return;
     if (this.saving) { await this.saving; }
     const e = this.engine, d = e.doc, p = this.project;
+    this.recovery?.saving(true);
     const work = (async () => {
       const ids = [...this.dirtyLayers]; this.dirtyLayers.clear();
       const entries = [];
@@ -123,6 +130,7 @@ export class Editor {
     })();
     this.saving = work.catch((err) => { console.error(err); toast('Autosave failed'); });
     await this.saving; this.saving = null;
+    this.recovery?.saving(false);
   }
 
   async close() {
@@ -135,6 +143,7 @@ export class Editor {
       const live = new Set(this.engine.doc.layers.map((l) => l.id));
       await store.deleteLayers(this.project.id, this._gone.filter((id) => !live.has(id)));
     }
+    await this.recovery?.stop();
     this.engine.close(); this.project = null;
   }
 
@@ -172,6 +181,7 @@ export class Editor {
         closeMenus(); this.cursor = null;
         if (!e.doc) return;
         if (this.anim.timer) this.anim.stop();
+        if (e.split && e.focusPane(pt.sx, pt.sy)) this.applySplitUI();
         if ((kind === 'touch' ? this.prefs.fingerTool : this.tool) !== 'brush' || this.gradFill || this.eyedrop) e.wet.dryNow();
         const d = doc(pt);
         snap = null;
@@ -182,7 +192,7 @@ export class Editor {
           return;
         }
         if (this.eyedrop) { const c = e.pick(d.x, d.y); if (c) this.palette.set(c); this.setEyedrop(false); activeTool = null; return; }
-        if (this.tracing.moving) { this.tracing.dragStart(d); activeTool = 'refmove'; return; }
+        if (this.tracing.moving || this.tracing.cropping) { this.tracing.dragStart(d); activeTool = 'refmove'; return; }
         activeTool = kind === 'touch' ? this.prefs.fingerTool : this.tool;
         if (['brush', 'eraser', 'smudge', 'shape', 'fill'].includes(activeTool) && e.layer?.locked) { toast('Layer is locked'); activeTool = null; return; }
         e.dabTransform = symmetryTransform(this.prefs.symmetry, this.prefs.symSegments);
@@ -266,6 +276,7 @@ export class Editor {
       drawCancel: () => { if (activeTool === 'gradient') { activeTool = null; this.gradients.cancel(); return; } qsClear(); this.selDraft = null; this.xfDrag = null; if (activeTool === 'select' || activeTool === 'transform') { activeTool = null; this.drawGuides(); return; } if (activeTool) e.cancelStroke(); e.dabTransform = null; activeTool = null; shaped = false; },
       gesture: (g) => {
         if (!e.doc) return;
+        if (g.start && e.split && e.focusPane(g.cx, g.cy)) this.applySplitUI();
         const v = e.view;
         // Re-anchor on every (re)start so adding/removing fingers never jumps the canvas.
         if (g.start) { g0 = { zoom: v.zoom, rot: v.rot, anchor: e.screenToDoc(g.cx, g.cy), rotOn: false, rotOff: 0 }; return; }
@@ -288,14 +299,18 @@ export class Editor {
       gestureEnd: () => {
         g0 = null;
       },
-      tap: (n) => {
-        if (n === 2) { e.undo(); toast('Undo', 700); }
+      longPress: (pt) => this.radial.open(pt),
+      holdEnabled: () => this.prefs.radialHold !== false,
+      tap: (n, at) => {
+        if (n === 2 && this.prefs.twoFingerTap === 'radial') this.radial.open(at);
+        else if (n === 2) { e.undo(); toast('Undo', 700); }
         else if (n === 3) { e.redo(); toast('Redo', 700); }
         else if (n >= 4) this.el.classList.toggle('ui-hidden');
       },
       wheel: (ev) => {
         if (!e.doc) return;
         const r = ev.currentTarget?.getBoundingClientRect?.() || e.canvas.getBoundingClientRect();
+        if (e.split && e.focusPane(ev.clientX - r.left, ev.clientY - r.top)) this.applySplitUI();
         if (ev.ctrlKey || ev.metaKey) e.setZoom(e.view.zoom * Math.exp(-ev.deltaY * .01), ev.clientX - r.left, ev.clientY - r.top);
         else { e.view.x -= ev.deltaX; e.view.y -= ev.deltaY; e.viewChanged(); }
       },
@@ -418,6 +433,24 @@ export class Editor {
     }
     if (tool === 'select') this.syncSelBar();
     this.drawGuides();
+  }
+
+  // Split canvas: two live views (own zoom / pan / rotation). Overlays follow the pane you last touched.
+  toggleSplit(mode = this.engine.split ? null : (innerWidth >= innerHeight ? 'v' : 'h')) {
+    this.engine.setSplit(mode); this.applySplitUI();
+    toast(mode ? 'Split canvas — touch a side to work in it' : 'Split canvas off', 1200);
+  }
+  applySplitUI() {
+    const e = this.engine, ui = document.getElementById('split-ui') || (() => { const d = document.createElement('div'); d.id = 'split-ui'; d.innerHTML = '<i></i><b></b>'; $('#gl').after(d); return d; })();
+    ui.hidden = !e.split; ui.className = e.split ? `split-${e.split}` : '';
+    let clip = '';
+    if (e.split) {
+      const r = e.paneRect(), W = e.canvas.clientWidth, H = e.canvas.clientHeight;
+      clip = `inset(${r.y}px ${W - r.x - r.w}px ${H - r.y - r.h}px ${r.x}px)`;
+      Object.assign(ui.querySelector('b').style, { left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px` });
+    }
+    for (const id of ['ref', 'guides']) { const c = document.getElementById(id); if (c) c.style.clipPath = clip; }
+    this.drawGuides(); this.tracing?.draw(); this.nav?.draw();
   }
 
   togglePanel(id, show) {
@@ -695,6 +728,8 @@ export class Editor {
       { label: 'QuickShape (hold at stroke end)', check: this.prefs.quickShape, action: () => { this.prefs.quickShape = !this.prefs.quickShape; this.savePrefs(); } },
       { label: `Finger: ${fingerLabel(this.prefs.fingerTool)}`, action: () => this.fingerMenu(anchor) },
       { label: 'Calibrate pressure…', action: () => this.calibrate(false) },
+      { label: 'Split canvas: side by side', check: e.split === 'v', action: () => this.toggleSplit(e.split === 'v' ? null : 'v') },
+      { label: 'Split canvas: top & bottom', check: e.split === 'h', action: () => this.toggleSplit(e.split === 'h' ? null : 'h') },
       { label: 'Navigator', check: this.prefs.navigator, action: () => { this.prefs.navigator = !this.prefs.navigator; this.savePrefs(); this.applyUiPrefs(); } },
       { label: 'Brush cursor (hover)', check: this.prefs.brushCursor, action: () => { this.prefs.brushCursor = !this.prefs.brushCursor; this.savePrefs(); this.drawGuides(); } },
       { label: 'Left-handed layout', check: this.prefs.leftHanded, action: () => { this.prefs.leftHanded = !this.prefs.leftHanded; this.savePrefs(); this.applyUiPrefs(); } },

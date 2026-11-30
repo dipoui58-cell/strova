@@ -3,6 +3,8 @@ import { lockSafariGestures } from './js/input.js';
 import { store, requestPersistence } from './js/store.js';
 import { Projects } from './js/projects.js';
 import { $, $$, modal, toast } from './js/ui.js';
+import { checkRecovery } from './js/recovery.js';
+import { maybeShowWhatsNew, markSeen } from './js/whatsnew.js';
 
 lockSafariGestures();
 
@@ -65,7 +67,7 @@ window.strova = app; // handy for debugging in Web Inspector
 app.projects = new Projects(app);
 
 $('#btn-get-started').onclick = async () => {
-  await store.set('onboarded', true);
+  await store.set('onboarded', true); markSeen();
   requestPersistence();
   app.showProjects();
 };
@@ -83,7 +85,10 @@ addEventListener('pagehide', () => { if (app.editor?.project) app.editor.save();
 (async () => {
   const onboarded = await store.get('onboarded', false);
   const m = location.hash.match(/^#p\/(.+)$/);
-  if (onboarded && m) { app.projects.render(); app.openProject(m[1]); }
+  const recovered = onboarded ? await checkRecovery().catch((err) => { console.error(err); return null; }) : null;
+  if (recovered) { app.projects.render(); app.openProject(recovered); }
+  else if (onboarded && m) { app.projects.render(); app.openProject(m[1]); }
   else if (onboarded) app.showProjects();
   // else: splash stays visible
+  maybeShowWhatsNew({ onboarded });
 })();
