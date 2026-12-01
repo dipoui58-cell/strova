@@ -42,7 +42,7 @@ const SPEC = [
     ['wcEdge', 'Edge darkening', 0, 1, .01, fmt.pct], ['wcRough', 'Edge roughness', 0, 1, .01, fmt.pct],
     ['wcAbsorb', 'Paper absorption', 0, 1, .01, fmt.pct], ['wcDry', 'Dry brush', 0, 1, .01, fmt.pct],
     ['wcBloom', 'Blooms & backruns', 0, 1, .01, fmt.pct], ['wcGlaze', 'Glaze (subtractive mix)', 0, 1, .01, fmt.pct],
-    ['wcLift', 'Lift dry paint', 0, 1, .01, fmt.pct],
+    ['wcLift', 'Lift dry paint', 0, 1, .01, fmt.pct], ['wcBleed', 'Bleeding (into dry paper)', 0, 1, .01, fmt.pct], ['wcLoad', 'Brush runs dry (load)', 0, 1, .01, fmt.pct], ['wcOpaque', 'Body (opaque pigment)', 0, 1, .01, fmt.pct],
   ]],
   ['Wet paint', [['wetMix', 'Wet mix (picks up colour)', 0, 1, .01, fmt.pct], ['paintLoad', 'Paint load', .05, 1, .01, fmt.pct]]],
   ['Properties', [['minSize', 'Min size', .5, 50, .5, fmt.px], ['maxSize', 'Max size', 2, 600, 1, fmt.px], ['flowMul', 'Flow limit', .05, 1, .01, fmt.pct]]],

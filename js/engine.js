@@ -70,7 +70,7 @@ export class Engine {
   close() {
     if (!this.doc) return;
     const g = this.g;
-    this.wet.free();
+    this.wet.free(); this._bRef = null;
     for (const l of this.doc.layers) g.free(l.t);
     for (const c of this.history.stack) c.dispose?.();
     [this.mask, this.mask2, this.work, this.compA, this.compB, this.gA, this.gB, this.backup].forEach((t) => g.free(t)); this.backup = null; this.mask2 = null;
@@ -243,7 +243,8 @@ export class Engine {
     if (this._compDirty || this.stroke) { this._composite(); this._compDirty = false; }
     g.bind(null);
     gl.clearColor(...this.clearRGB, 1);
-    if (!this.split) { gl.clear(gl.COLOR_BUFFER_BIT); g.draw(null, this.compA, this._screenMat(), { gray: this.gray ? 1 : 0, bg: this.doc.bg, screen: 1 }); return; }
+    const wv = this.wet.visTexture(); // watercolour wetness overlay (never baked into the layer)
+    if (!this.split) { gl.clear(gl.COLOR_BUFFER_BIT); g.draw(null, this.compA, this._screenMat(), { gray: this.gray ? 1 : 0, bg: this.doc.bg, screen: 1 }); if (wv) g.draw(null, wv, this._screenMat(), { blend: true }); return; }
     const k = this.canvas.width / (this.canvas.clientWidth || 1), H = this.canvas.height;
     gl.enable(gl.SCISSOR_TEST);
     for (const i of [0, 1]) { // same composite, two views
@@ -251,6 +252,7 @@ export class Engine {
       gl.scissor(Math.round(r.x * k), Math.round(H - (r.y + r.h) * k), Math.round(r.w * k), Math.round(r.h * k));
       gl.clear(gl.COLOR_BUFFER_BIT);
       g.draw(null, this.compA, this._screenMat(this.views[i]), { gray: this.gray ? 1 : 0, bg: this.doc.bg, screen: 1 });
+      if (wv) g.draw(null, wv, this._screenMat(this.views[i]), { blend: true });
     }
     gl.disable(gl.SCISSOR_TEST);
   }
@@ -395,7 +397,7 @@ export class Engine {
   _pushPixels(layerId, rect, before, after, label = 'paint', key = 't') {
     const self = this;
     this.history.push({
-      label, bytes: before.byteLength + after.byteLength,
+      label, bytes: before.byteLength + after.byteLength, layerId: key === 't' ? layerId : null,
       undo() { const l = self.layerById(layerId); if (l?.[key]) { self.g.write(l[key], before, ...rect); self.dirty(); self.onChange([layerId]); } },
       redo() { const l = self.layerById(layerId); if (l?.[key]) { self.g.write(l[key], after, ...rect); self.dirty(); self.onChange([layerId]); } },
     });
@@ -657,6 +659,57 @@ export class Engine {
   rotateCanvas(cw = true) { this._rot(cw); this.history.push({ label: 'rotate canvas', bytes: 1024, undo: () => this._rot(!cw), redo: () => this._rot(cw) }); }
   flipCanvas(horizontal = true) { this._flip(horizontal); this.history.push({ label: 'flip canvas', bytes: 1024, undo: () => this._flip(horizontal), redo: () => this._flip(horizontal) }); }
 
+  // Watercolour boundary lock: the region (from line art on the other visible layers, or the reference layer)
+  // that contains (x, y). Returns { w, h, px (RGBA bytes, R = inside), share } at full or half resolution,
+  // or null when there is no line art to lock to. The reference is cached until another layer changes.
+  boundaryRegion(x, y) {
+    const d = this.doc, L = d.layers, act = this.layer; if (!act) return null;
+    const refL = L.find((l) => l.reference && l.visible && l !== act);
+    const others = L.filter((l) => l !== act && l.visible);
+    if (!refL && !others.length) return null;
+    const base = (refL ? 'r' + refL.id : others.map((l) => `${l.id}:${l.opacity}:${l.blend}`).join(',')) + `|${act.id}|${d.w}x${d.h}`;
+    const applied = this.history.stack.slice(0, this.history.index);
+    let ref = this._bRef?.base === base ? this._bRef : null;
+    if (ref) { // still valid if every history change since only touched the active (watercolour) layer
+      const A = new Set(applied), B = new Set(ref.applied);
+      if (applied.some((c) => !B.has(c) && c.layerId !== act.id) || ref.applied.some((c) => !A.has(c) && c.layerId !== act.id)) ref = null;
+    }
+    if (!ref) {
+      let px;
+      if (refL) px = this.g.read(refL.t);
+      else { const v = act.visible; act.visible = false; try { this._composite(false); px = this.g.read(this.compA); } finally { act.visible = v; this._compDirty = true; } }
+      ref = this._bRef = { base, px, w: d.w, h: d.h };
+    }
+    ref.applied = applied;
+    const W = ref.w, H = ref.h, s = W * H > 4.2e6 ? 2 : 1, w = Math.ceil(W / s), h = Math.ceil(H / s);
+    const sx0 = Math.max(0, Math.min(w - 1, Math.floor(x / s))), sy0 = Math.max(0, Math.min(h - 1, Math.floor(y / s)));
+    const P = ref.px, at = (xx, yy) => ((Math.min(H - 1, yy * s) * W) + Math.min(W - 1, xx * s)) * 4;
+    const i0 = at(sx0, sy0), r0 = P[i0], g0 = P[i0 + 1], b0 = P[i0 + 2], a0 = P[i0 + 3];
+    const tol = 150;
+    const match = (xx, yy) => { const i = at(xx, yy); return Math.abs(P[i] - r0) + Math.abs(P[i + 1] - g0) + Math.abs(P[i + 2] - b0) + 1.5 * Math.abs(P[i + 3] - a0) <= tol; };
+    const seen = new Uint8Array(w * h), stack = [sx0, sy0]; let n = 0;
+    while (stack.length) {
+      const sy = stack.pop(); let sx = stack.pop(), i = sy * w + sx;
+      while (sx >= 0 && !seen[i] && match(sx, sy)) { sx--; i--; }
+      sx++; i++;
+      let up = false, dn = false;
+      while (sx < w && !seen[i] && match(sx, sy)) {
+        seen[i] = 1; n++;
+        if (sy > 0) { if (!seen[i - w] && match(sx, sy - 1)) { if (!up) { stack.push(sx, sy - 1); up = true; } } else up = false; }
+        if (sy < h - 1) { if (!seen[i + w] && match(sx, sy + 1)) { if (!dn) { stack.push(sx, sy + 1); dn = true; } } else dn = false; }
+        sx++; i++;
+      }
+    }
+    const out = new Uint8Array(w * h * 4);
+    for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) {
+      const i = yy * w + xx;
+      // grow 1px so paint reaches under the anti-aliased edge of the line
+      const hit = seen[i] || (xx > 0 && seen[i - 1]) || (xx < w - 1 && seen[i + 1]) || (yy > 0 && seen[i - w]) || (yy < h - 1 && seen[i + w]);
+      if (hit) { const o = i * 4; out[o] = out[o + 1] = out[o + 2] = out[o + 3] = 255; }
+    }
+    return { w, h, px: out, share: n / (w * h) };
+  }
+
   // ---------- fill & pick ----------
   floodFill(x, y, rgb, tolerance = 32) {
     const d = this.doc, W = d.w, H = d.h;
@@ -775,7 +828,10 @@ Engine.prototype._previewWet = function (canvas, brush, size, rgb, opacity, flow
   const g = this.g, w = canvas.width, h = canvas.height, layer = this._pv;
   const shim = this._wcShim ||= { g, doc: null, noHistory: true, sel: null, dirty() {}, onChange() {}, layerById: () => shim.layer };
   shim.doc = { w, h }; shim.layer = { id: 'preview', t: layer, alphaLock: false }; shim.mask = this._pvm; shim.wet ||= new WetMedia(shim);
-  const wm = shim.wet, s = { brush, opacity, rgb, tool: 'brush' };
+  // Transparent watercolour can't show a light colour on the dark preview background, so light colours are painted
+  // as their complement and inverted afterwards (same strokes, same alpha, light-on-dark look).
+  const inv = .2126 * rgb[0] + .7152 * rgb[1] + .0722 * rgb[2] > .6 && !(brush.wcOpaque > .5);
+  const wm = shim.wet, s = { brush, opacity, rgb: inv ? rgb.map((c) => 1 - c) : rgb, tool: 'brush' };
   wm.begin(s, shim.layer); clearTimeout(wm.timer); wm.timer = 0;
   const b = new StrokeBuilder(brush, { size, flow, seed: 7 }); b.filters = [];
   for (let i = 0; i <= 80; i++) {
@@ -784,7 +840,9 @@ Engine.prototype._previewWet = function (canvas, brush, size, rgb, opacity, flow
     if (count) wm.dabs(data, count, brush);
   }
   wm.end(s); clearTimeout(wm.timer); wm.timer = 0;
-  canvas.getContext('2d').putImageData(toImageData(g.read(layer), w, h), 0, 0);
+  const px = g.read(layer);
+  if (inv) for (let i = 0; i < px.length; i += 4) { const v = px[i + 3] - (px[i] + px[i + 1] + px[i + 2]) / 3; px[i] = px[i + 1] = px[i + 2] = Math.max(0, v); }
+  canvas.getContext('2d').putImageData(toImageData(px, w, h), 0, 0);
   this.render();
 };
 

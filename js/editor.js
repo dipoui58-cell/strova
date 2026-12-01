@@ -20,6 +20,7 @@ import { Animation } from './animation.js';
 import { Recovery } from './recovery.js';
 import { decodeImage, imageFromTransfer } from './imageio.js';
 import { ColorCoach } from './colorcoach.js';
+import { WatercolorStudio } from './wcstudio.js';
 import { StampStudio } from './stampstudio.js';
 import { RadialMenu } from './radial.js';
 import { CommandPalette } from './commands.js';
@@ -58,6 +59,9 @@ export class Editor {
     this.stamps = new StampStudio(this);
     this.coach = new ColorCoach(this);
     $('#open-coach')?.addEventListener('click', () => this.coach.toggle());
+    this.wcs = new WatercolorStudio(this);
+    $('#open-wcs')?.addEventListener('click', () => this.wcs.toggle());
+    for (const id of ['color-coach', 'wc-studio']) { const p = document.getElementById(id), h = p?.querySelector('.panel-head'); if (p && h && !h.classList.contains('drag-head')) this.panels.wire(p, h); }
     this.recovery = new Recovery(this, imageDataToBlob);
     $('#tb-cmd').onclick = () => this.cmdk.open();
     this.guide = defaultGuide();
@@ -91,6 +95,7 @@ export class Editor {
     this.anim.load(p);
     this.lastAuto = Date.now();
     this.applyUiPrefs();
+    this.wcs.applyPrefs();
     if (p.active !== undefined) this.engine.doc.active = Math.min(p.active, this.engine.doc.layers.length - 1);
     this.knownLayerIds = new Set(this.engine.doc.layers.map((l) => l.id));
     $('#doc-title').textContent = p.name;

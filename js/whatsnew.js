@@ -21,8 +21,17 @@ const ICON = {
   stamp: '<path d="M9.5 4.5a2.5 2.5 0 0 1 5 0c0 1.6-1.2 2.4-1.2 4.2V11H18a2 2 0 0 1 2 2v2H4v-2a2 2 0 0 1 2-2h4.7V8.7c0-1.8-1.2-2.6-1.2-4.2Z"/><path d="M5 18.5h14"/>',
   scatter: '<circle cx="6" cy="7" r="2"/><circle cx="16" cy="5" r="1.5"/><circle cx="11" cy="13" r="2.5"/><circle cx="18" cy="15" r="1.8"/><circle cx="6" cy="18" r="1.4"/>',
 };
-export const APP_VERSION = '2.3';
+export const APP_VERSION = '2.4';
 export const RELEASES = [
+  { version: '2.4', date: '2026-12-01', tagline: 'Watercolour that behaves like real paint.', items: [
+    { tag: 'NEW', icon: 'water', title: 'Watercolor Studio', desc: 'A new watercolour engine: subtractive pigment mixing (yellow + blue = green, not grey), transparent glazes, controlled bleeding, granulation, edge pooling and blooms.' },
+    { tag: 'NEW', icon: 'sparkle', title: 'Wet-on-wet & wet-on-dry', desc: 'Paint into wet paper and colours feather and mingle; wait until it dries for crisp edges. Show wet areas, keep paint wet, or dry it now.' },
+    { tag: 'NEW', icon: 'grid', title: 'Papers & controls', desc: 'Cold-press, hot-press, rough and cotton papers. Sliders for water, pigment, bleeding, granulation, edge pooling, blooms and drying time.' },
+    { tag: 'NEW', icon: 'shield', title: 'Beginner Assist', desc: 'Automatic water balance, smooth blending, a boundary lock that keeps washes inside your line art, and guided shadow washes.' },
+    { tag: 'NEW', icon: 'brush', title: 'New wet brushes', desc: 'Clear Water, Wet-into-Wet, Graded Wash, Sponge Lift and White Gouache, plus a stronger water-only Blender and Lift.' },
+    { tag: 'NEW', icon: 'coach', title: 'Watercolour palettes', desc: '18 tube pigments with real behaviour (granulating, staining, opaque), mixes for sky, foliage, skin, water, wood, stone, flowers and shadows, and palettes from reference images.' },
+    { tag: 'FIXED', icon: 'fix', title: 'No more muddy or runaway washes', desc: 'Fixed excessive bleeding, muddy blending, unnatural opacity and flat-looking watercolour strokes.' },
+  ] },
   { version: '2.3', date: '2026-12-01', tagline: 'Colour with confidence, and a sturdier Strova.', items: [
     { tag: 'NEW', icon: 'coach', title: 'Color Coach', desc: 'Hue-shifted 7-tone palettes from any colour; skin, hair, fabric, metal, glass, wood and nature presets; palettes from reference images.' },
     { tag: 'NEW', icon: 'sparkle', title: '3D lighting reference', desc: 'Drag the light around a lit sphere to see exactly where shadows, light, reflected light and the cast shadow fall, tone by tone.' },

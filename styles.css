@@ -724,3 +724,39 @@ input[type=range]::-webkit-slider-thumb { width: 20px; height: 20px; margin-top:
 .cc-tips { margin: 0; padding-left: 18px; font-size: 12.5px; color: #c9c9ce; line-height: 1.45; }
 .cc-values { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; } .cc-values span { border-radius: 6px; padding: 6px 0; text-align: center; font-size: 11px; color: #e4e4e8; mix-blend-mode: normal; text-shadow: 0 1px 2px #000; }
 @media (max-width: 720px) { #color-coach { top: auto; bottom: 12px; max-height: 70vh; } }
+
+/* Watercolor Studio */
+#wc-studio { position: absolute; right: 12px; top: 64px; width: min(370px, calc(100vw - 24px)); max-height: calc(100% - 80px); display: flex; flex-direction: column; z-index: 41; padding: 12px; gap: 8px; }
+#wc-studio .panel-head { display: flex; align-items: center; justify-content: space-between; font-weight: 600; }
+#wcs-body { overflow: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 2px; }
+#wcs-body h4 { margin: 6px 0 0; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: #9a9aa2; }
+.wcs-brushes { display: flex; flex-wrap: wrap; gap: 4px; }
+.wcs-brushes button { border: 1px solid rgba(255,255,255,.08); border-radius: 999px; padding: 5px 10px; background: none; color: #d6d6da; font-size: 12.5px; }
+.wcs-brushes button.on { border-color: #D4F25A; color: #D4F25A; background: rgba(212,242,90,.08); }
+.wcs-sliders { display: flex; flex-direction: column; gap: 2px; }
+.wcs-assist { border: 1px solid rgba(212,242,90,.25); border-radius: 12px; padding: 8px 10px; background: rgba(212,242,90,.04); display: flex; flex-direction: column; gap: 6px; }
+.wcs-sub { display: flex; flex-direction: column; gap: 6px; padding-left: 8px; border-left: 2px solid rgba(255,255,255,.08); }
+.wcs-sub.off { opacity: .45; }
+.wcs-row { display: flex; align-items: center; gap: 10px; }
+.wcs-row > div { flex: 1; } .wcs-row b { font-size: 13px; } .wcs-row p { margin: 2px 0 0; font-size: 11.5px; color: #a3a3a9; line-height: 1.35; }
+.wcs-tg { flex: none; width: 42px; height: 24px; border-radius: 999px; border: 0; background: rgba(255,255,255,.14); position: relative; padding: 0; }
+.wcs-tg i { position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #e4e4e8; transition: transform .15s; }
+.wcs-tg.on { background: #D4F25A; } .wcs-tg.on i { transform: translateX(18px); background: #141414; }
+.wcs-papers { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.wcs-papers button { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; text-align: left; border: 1px solid rgba(255,255,255,.08); border-radius: 12px; padding: 6px; background: rgba(255,255,255,.03); color: #e4e4e8; }
+.wcs-papers button.on { border-color: #D4F25A; }
+.wcs-papers canvas { width: 100%; height: 44px; border-radius: 8px; background: #fbfaf6; }
+.wcs-papers b { font-size: 12.5px; } .wcs-papers small { font-size: 10.5px; color: #9a9aa2; line-height: 1.3; }
+.wcs-wet { font-size: 12.5px; color: #9a9aa2; padding: 7px 10px; border-radius: 10px; background: rgba(255,255,255,.04); }
+.wcs-wet.on { color: #9fd0ff; background: rgba(80,150,255,.12); }
+.wcs-tubes, .wcs-mixes { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.wcs-tubes button, .wcs-mixes button { display: flex; align-items: center; gap: 7px; text-align: left; border: 1px solid rgba(255,255,255,.07); border-radius: 10px; padding: 5px 6px; background: none; color: #e4e4e8; font-size: 12px; min-width: 0; }
+.wcs-tubes i, .wcs-mixes i { flex: none; width: 22px; height: 22px; border-radius: 50% 50% 46% 54%; box-shadow: inset 0 0 0 1px rgba(255,255,255,.18); }
+.wcs-tubes span, .wcs-mixes span { min-width: 0; line-height: 1.2; overflow: hidden; }
+.wcs-tubes small, .wcs-mixes small { display: block; font-size: 10px; color: #8d8d93; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wcs-light { display: grid; grid-template-columns: repeat(3, 38px); gap: 4px; }
+.wcs-light button { height: 34px; border-radius: 9px; border: 1px solid rgba(255,255,255,.08); background: none; color: #e4e4e8; font-size: 15px; }
+.wcs-light button.on { background: #D4F25A; color: #141414; border-color: #D4F25A; }
+.wcs-light button:disabled { opacity: .35; }
+.wcs-col { display: flex; flex-direction: column; gap: 4px; }
+@media (max-width: 720px) { #wc-studio { top: auto; bottom: 12px; max-height: 70vh; } }

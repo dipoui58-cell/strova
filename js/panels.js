@@ -1,6 +1,6 @@
 // Draggable panels: drag a panel by its title bar to place it anywhere; positions are remembered.
 // Double-tap a title bar to put that panel back. "Reset panel positions" restores the default layout.
-const IDS = ['brush-panel', 'layers-panel', 'palette-panel', 'color-studio', 'trace-panel', 'brush-settings', 'brush-library', 'color-coach'];
+const IDS = ['brush-panel', 'layers-panel', 'palette-panel', 'color-studio', 'trace-panel', 'brush-settings', 'brush-library', 'color-coach', 'wc-studio'];
 
 export class Panels {
   constructor(ed) {

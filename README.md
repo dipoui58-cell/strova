@@ -309,3 +309,28 @@ Opacity, flow, and Apple Pencil pressure, tilt and curve use the existing contro
   - **Reopened artwork:** layers were uploaded as ImageBitmaps, whose alpha WebGL never premultiplies, which caused bright fringes on soft edges. They are now uploaded correctly.
   - **Undo history memory:** dropped steps now free their GPU textures (reshape, deleted and merged layers, applied masks). Rotate and flip are lossless with no stored pixels. The budget is 256 MB on iPad and 640 MB on desktop.
   - A blocked-haptics console error from the quick menu.
+
+## Version 2.4: Watercolor Studio and Beginner Assist
+- **New pigment model** (`js/watercolor.js`). Pigment is stored as optical density (Beer–Lambert), so mixing is subtractive (yellow + blue = green, red + blue = violet) and every wash is a transparent glaze. Diffusion, flow and lifting conserve paint. A colour-to-alpha compose keeps washes transparent over whatever is underneath.
+- **Controlled bleeding.** Water spreads freely inside wet paper (the stroke and areas wetted earlier). Water that creeps into dry paper dries fast, so the new **Bleeding** setting sets the fringe width: no runaway halos.
+- **Wet-into-wet.** A wide, fibre-guided diffusion pass makes colour feather inside pre-wet paper.
+- **Natural, not flat, strokes.**
+  - The brush runs dry along the stroke (**load**), and flow mottles with the paper.
+  - Granulation and colour separation settle in the paper valleys; pigment pools at the drying edge.
+  - Blooms and backruns have uneven, cauliflower-like fronts.
+- **Papers:** cold-press, hot-press, rough and cotton rag, each with its own tooth, absorbency, granulation and bleed character.
+- **Drying controls:** a wetness overlay, Keep wet (freezes paint wet until the next stroke), drying speed (fast/normal/slow) and Dry now.
+- **Watercolor Studio panel** (water-drop button in the Brush panel, quick menu or command palette):
+  - **Paint:** brushes, plus sliders for water, pigment, bleeding, granulation, edge pooling, blooms, wet-on-wet blending and drying time. These are saved per brush.
+  - **Beginner Assist:**
+    - Automatic water/pigment balance.
+    - Smooth blending.
+    - **Boundary lock:** water stays inside the line-art region (other layers or the reference layer) where the stroke starts.
+  - **Paper:** paper choice and the wetness and drying controls.
+  - **Palette:**
+    - 18 tube pigments with granulating, staining and opaque behaviour that the engine uses.
+    - Material palettes (sky, foliage, skin, water, wood, stone, flowers, shadows) mixed with the same subtractive model.
+    - Palettes from a photo or the Tracing Studio reference, each colour labelled with its nearest two-pigment mix.
+  - **Guide:** guided shadow washes. Base wash, then dry, then a clipped Multiply shadow layer with a cool shadow mix and an optional automatic graded wash on the side away from the light. Then soften, lift highlights and check values.
+- **New brushes:** Clear Water, Wet-into-Wet, Graded Wash, Sponge Lift and White Gouache. The Blender (water only) and Lift are stronger. Every watercolour brush has new Bleeding, Load and Body settings.
+- Watercolour brush previews render light colours correctly on the dark preview background.

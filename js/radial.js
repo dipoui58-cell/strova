@@ -27,6 +27,8 @@ export const RADIAL_ACTIONS = {
   split: { label: 'Split canvas', icon: I('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/>'), run: (ed) => ed.toggleSplit() },
   stamps: { label: 'Stamps', icon: I('<path d="M9.5 4.5a2.5 2.5 0 0 1 5 0c0 1.6-1.2 2.4-1.2 4.2V11H18a2 2 0 0 1 2 2v2H4v-2a2 2 0 0 1 2-2h4.7V8.7c0-1.8-1.2-2.6-1.2-4.2Z"/><path d="M5 18.5h14"/>'), run: (ed) => { ed.setTool('stamp'); ed.stamps.open(); } },
   coach: { label: 'Color Coach', icon: I('<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/>'), run: (ed) => ed.coach.toggle() },
+  wcstudio: { label: 'Watercolor Studio', icon: I('<path d="M12 3.2c3.2 4.1 6 7.3 6 10.6a6 6 0 0 1-12 0c0-3.3 2.8-6.5 6-10.6z"/>'), run: (ed) => ed.wcs.toggle() },
+  drywc: { label: 'Dry watercolour', icon: I('<path d="M4 12h11a3 3 0 1 0-3-3M4 16h14a3 3 0 1 1-3 3M4 8h5"/>'), run: (ed) => ed.engine.wet.dryNow() },
   cmd: { label: 'Search commands', icon: I('<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>'), run: (ed) => ed.cmdk.open() },
 };
 export const RADIAL_DEFAULT = ['undo', 'eyedrop', 'size', 'color', 'layers', 'transform'];
