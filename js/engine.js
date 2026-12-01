@@ -20,7 +20,8 @@ export class Engine {
   constructor(canvas) {
     this.canvas = canvas;
     this.g = new GL(canvas);
-    this.history = new History({ limit: 100 });
+    const touchApple = /iPad|iPhone|Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
+    this.history = new History({ limit: 100, maxBytes: (touchApple ? 256 : 640) * 1024 * 1024 });
     // Split canvas: two independent views of the same artwork. View coordinates are canvas-wide css px;
     // each pane is just a scissor rectangle, so every docToScreen / gesture keeps working unchanged.
     this.views = [{ zoom: 1, rot: 0, x: 0, y: 0, flip: false }, null]; this.pane = 0; this.split = null;
@@ -39,7 +40,7 @@ export class Engine {
     this._raf = 0;
     this.wet = new WetMedia(this);
     // Anything that edits layers finishes drying wet watercolour first, so the simulation never overwrites it.
-    for (const m of ['undo', 'redo', '_structural', 'mergeDown', 'addMask', 'deleteMask', 'invertMask', 'applyMask', 'mergeLayers', 'flatten', 'clearLayer', 'addImageLayer', 'reshape', 'floodFill']) {
+    for (const m of ['undo', 'redo', '_structural', 'mergeDown', 'addMask', 'deleteMask', 'invertMask', 'applyMask', 'mergeLayers', 'flatten', 'clearLayer', 'addImageLayer', 'reshape', 'floodFill', 'rotateCanvas', 'flipCanvas']) {
       const f = this[m]; if (f) this[m] = function (...a) { this.wet.dryNow(); return f.apply(this, a); };
     }
     canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; });
@@ -415,8 +416,16 @@ export class Engine {
       this.dirty(); this.onLayers(); this.onChange(this.doc.layers.map((l) => l.id));
     };
     const before = snap(); fn(); const after = snap();
-    this.history.push({ label, bytes: 1024, undo: () => restore(before), redo: () => restore(after) });
+    const refs = new Set([...before.layers, ...after.layers]);
+    this.history.push({ label, bytes: 1024, refs, undo: () => restore(before), redo: () => restore(after), dispose: (why, stack) => this._releaseLayers(refs, stack) });
     this.dirty(); this.onLayers(); this.onChange(this.doc.layers.map((l) => l.id));
+  }
+
+  // Free GPU textures of layers that are neither in the document nor referenced by any remaining history step.
+  _releaseLayers(cand, stack = []) {
+    if (!this.doc) return;
+    const live = new Set(this.doc.layers); for (const c of stack) c.refs?.forEach((l) => live.add(l));
+    for (const l of cand) if (!live.has(l)) { this.g.free(l.t); if (l.mask) this.g.free(l.mask); l.t = null; l.mask = null; }
   }
 
   get maxLayers() { const d = this.doc; return d ? maxLayersFor(d.w, d.h) : 999; }
@@ -479,7 +488,7 @@ export class Engine {
     this.doc.layers.splice(i, 1); this.doc.active = i - 1;
     const layers1 = this.doc.layers.slice();
     this.history.push({
-      label: 'merge', bytes: before.byteLength * 2,
+      label: 'merge', bytes: before.byteLength * 2, refs: new Set(layers0),
       undo() { self.g.write(low.t, before); self.doc.layers = layers0.slice(); self.doc.active = i; self.dirty(); self.onLayers(); self.onChange([lowId, up.id]); },
       redo() { self.g.write(low.t, after); self.doc.layers = layers1.slice(); self.doc.active = i - 1; self.dirty(); self.onLayers(); self.onChange([lowId]); },
     });
@@ -510,7 +519,7 @@ export class Engine {
     const after = g.read(l.t), m = l.mask, self = this;
     l.mask = null; l.editMask = false;
     this.history.push({
-      label: 'apply mask', bytes: before.byteLength * 2,
+      label: 'apply mask', bytes: before.byteLength * 2, dispose: (why) => { if (why !== 'redo' && m && l.mask !== m) self.g.free(m); },
       undo() { g.write(l.t, before); l.mask = m; self.dirty(); self.onLayers(); self.onChange([l.id]); },
       redo() { g.write(l.t, after); l.mask = null; l.editMask = false; self.dirty(); self.onLayers(); self.onChange([l.id]); },
     });
@@ -557,7 +566,7 @@ export class Engine {
     const apply = () => { this.doc.layers = layers1.slice(); this.doc.active = layers1.indexOf(low); Object.assign(low, props1); };
     apply();
     this.history.push({
-      label, bytes: before.byteLength * 2,
+      label, bytes: before.byteLength * 2, refs: new Set(layers0),
       undo() { g.write(low.t, before); Object.assign(low, props0); self.doc.layers = layers0.slice(); self.doc.active = active0; self.dirty(); self.onLayers(); self.onChange([low.id]); },
       redo() { g.write(low.t, after); apply(); self.dirty(); self.onLayers(); self.onChange([low.id]); },
     });
@@ -582,13 +591,15 @@ export class Engine {
   }
 
   // Draw a canvas/image (straight alpha, doc-sized) onto a new layer.
-  addImageLayer(source, name = 'Image') {
+  addImageLayer(source, name = 'Image', { cx = null, cy = null } = {}) {
     const d = this.doc, c = document.createElement('canvas'); c.width = d.w; c.height = d.h;
-    const ctx = c.getContext('2d');
-    if (source instanceof HTMLCanvasElement && source.width === d.w && source.height === d.h) ctx.drawImage(source, 0, 0);
+    const ctx = c.getContext('2d'); ctx.imageSmoothingQuality = 'high';
+    const sw = source.width || source.naturalWidth, sh = source.height || source.naturalHeight;
+    if (source instanceof HTMLCanvasElement && sw === d.w && sh === d.h && cx === null) ctx.drawImage(source, 0, 0);
     else {
-      const sw = source.width, sh = source.height, k = Math.min(d.w * .8 / sw, d.h * .8 / sh, 1);
-      ctx.drawImage(source, (d.w - sw * k) / 2, (d.h - sh * k) / 2, sw * k, sh * k);
+      const k = Math.min(d.w * .8 / sw, d.h * .8 / sh, 1), w = sw * k, h = sh * k;
+      const x = Math.max(0, Math.min(d.w - w, (cx ?? d.w / 2) - w / 2)), y = Math.max(0, Math.min(d.h - h, (cy ?? d.h / 2) - h / 2));
+      ctx.drawImage(source, x, y, w, h);
     }
     return this.addLayer({ name, image: c });
   }
@@ -612,8 +623,23 @@ export class Engine {
     };
     apply(neu);
     const bytes = W * H * 4 * d.layers.length + old.w * old.h * 4 * d.layers.length;
-    this.history.push({ label, bytes, undo: () => apply(old), redo: () => apply(neu) });
+    const inUse = (t) => d.layers.some((l) => l.t === t || l.mask === t);
+    const free = (st) => st.tex.forEach(([, t, m]) => { if (t && !inUse(t)) g.free(t); if (m && !inUse(m)) g.free(m); });
+    this.history.push({ label, bytes, refs: new Set(d.layers), undo: () => apply(old), redo: () => apply(neu), dispose: (why) => free(why === 'redo' ? neu : old) });
   }
+
+  // Lossless 90° rotations / flips: transform in place, free the old textures at once; undo = inverse op.
+  _reshapeRaw(W, H, A) {
+    const g = this.g, d = this.doc, [a, b, c, dd, e, f] = A;
+    const mat = new Float32Array([a * 2 / W, b * 2 / H, 0, c * 2 / W, dd * 2 / H, 0, e * 2 / W - 1, f * 2 / H - 1, 1]);
+    for (const l of d.layers) {
+      const t = g.target(W, H); g.clear(t); g.draw(t, l.t, mat); g.free(l.t); l.t = t;
+      if (l.mask) { const m = g.target(W, H); g.clear(m, 1, 1, 1, 1); g.draw(m, l.mask, mat); g.free(l.mask); l.mask = m; }
+    }
+    d.w = W; d.h = H; this._allocWork(); this.onReshape?.(); this.dirty(); this.onLayers(); this.onChange(d.layers.map((l) => l.id));
+  }
+  _rot(cw) { const { w, h } = this.doc; this._reshapeRaw(h, w, cw ? [0, 1, -1, 0, h, 0] : [0, -1, 1, 0, 0, w]); }
+  _flip(hz) { const { w, h } = this.doc; this._reshapeRaw(w, h, hz ? [-1, 0, 0, 1, w, 0] : [1, 0, 0, -1, 0, h]); }
 
   _allocWork() {
     const g = this.g, { w, h } = this.doc;
@@ -628,8 +654,8 @@ export class Engine {
   resizeCanvas(W, H) { const d = this.doc; this.reshape(W, H, [W / d.w, 0, 0, H / d.h, 0, 0], 'resize'); }
   cropExtend(W, H, ax = .5, ay = .5) { const d = this.doc; this.reshape(W, H, [1, 0, 0, 1, Math.round((W - d.w) * ax), Math.round((H - d.h) * ay)], 'crop'); }
   cropTo(x0, y0, x1, y1) { x0 = Math.floor(x0); y0 = Math.floor(y0); this.reshape(Math.ceil(x1) - x0, Math.ceil(y1) - y0, [1, 0, 0, 1, -x0, -y0], 'crop'); }
-  rotateCanvas(cw = true) { const { w, h } = this.doc; this.reshape(h, w, cw ? [0, 1, -1, 0, h, 0] : [0, -1, 1, 0, 0, w], 'rotate canvas'); }
-  flipCanvas(horizontal = true) { const { w, h } = this.doc; this.reshape(w, h, horizontal ? [-1, 0, 0, 1, w, 0] : [1, 0, 0, -1, 0, h], 'flip canvas'); }
+  rotateCanvas(cw = true) { this._rot(cw); this.history.push({ label: 'rotate canvas', bytes: 1024, undo: () => this._rot(!cw), redo: () => this._rot(cw) }); }
+  flipCanvas(horizontal = true) { this._flip(horizontal); this.history.push({ label: 'flip canvas', bytes: 1024, undo: () => this._flip(horizontal), redo: () => this._flip(horizontal) }); }
 
   // ---------- fill & pick ----------
   floodFill(x, y, rgb, tolerance = 32) {

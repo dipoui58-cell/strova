@@ -17,11 +17,20 @@ const ICON = {
   brush: '<path d="M18.4 2.6a2 2 0 0 1 3 3L12 15l-4 1 1-4Z"/><path d="M7 21c-2 0-4-1-4-3 1 0 3-1 3-3a3 3 0 0 1 6 0c0 3-3 6-5 6Z"/>',
   fix: '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18v3h3l6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4Z"/>',
   layers: '<path d="m12 2 10 5-10 5L2 7Z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/>',
+  coach: '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/><circle cx="9" cy="9" r="2"/>',
   stamp: '<path d="M9.5 4.5a2.5 2.5 0 0 1 5 0c0 1.6-1.2 2.4-1.2 4.2V11H18a2 2 0 0 1 2 2v2H4v-2a2 2 0 0 1 2-2h4.7V8.7c0-1.8-1.2-2.6-1.2-4.2Z"/><path d="M5 18.5h14"/>',
   scatter: '<circle cx="6" cy="7" r="2"/><circle cx="16" cy="5" r="1.5"/><circle cx="11" cy="13" r="2.5"/><circle cx="18" cy="15" r="1.8"/><circle cx="6" cy="18" r="1.4"/>',
 };
-export const APP_VERSION = '2.2';
+export const APP_VERSION = '2.3';
 export const RELEASES = [
+  { version: '2.3', date: '2026-12-01', tagline: 'Colour with confidence, and a sturdier Strova.', items: [
+    { tag: 'NEW', icon: 'coach', title: 'Color Coach', desc: 'Hue-shifted 7-tone palettes from any colour; skin, hair, fabric, metal, glass, wood and nature presets; palettes from reference images.' },
+    { tag: 'NEW', icon: 'sparkle', title: '3D lighting reference', desc: 'Drag the light around a lit sphere to see exactly where shadows, light, reflected light and the cast shadow fall, tone by tone.' },
+    { tag: 'NEW', icon: 'layers', title: 'Guided colouring', desc: 'Step-by-step flats, clipped shadow and light layers, brush picks, boundary lock, shadow/highlight brushes with intensity and a value check.' },
+    { tag: 'FIXED', icon: 'fix', title: 'Import Image', desc: 'Picking a photo now reliably shows it on the canvas (iPad photo picker, HEIC/SVG fallback, placed where you are looking). You can also drag & drop or paste images.' },
+    { tag: 'FIXED', icon: 'fix', title: 'Soft edges after reopening', desc: 'Reopened artwork no longer shows bright fringes around soft or transparent strokes.' },
+    { tag: 'IMPROVED', icon: 'shield', title: 'Memory & stability', desc: 'Undo history no longer leaks GPU memory (rotate, flip, resize, crop, deleted layers), with a safer budget on iPad.' },
+  ] },
   { version: '2.2', date: '2026-12-01', tagline: 'Stamp a whole world in seconds.', items: [
     { tag: 'NEW', icon: 'stamp', title: 'Stamp Studio', desc: '400 original stamps in 16 collections: clouds, water, trees, flowers, fire, smoke, mountains, galaxy, weather, magic, animals, architecture, character builder, light & shadow, materials and cinematic effects.' },
     { tag: 'NEW', icon: 'scatter', title: 'Tap or scatter', desc: 'Tap to place a stamp, then move, scale and rotate it before it’s committed. Or drag to scatter stamps with spacing, randomness and Pencil pressure.' },

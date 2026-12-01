@@ -11,6 +11,8 @@ function buildCommands(ed) {
   for (const [t, n, k] of [['brush', 'Brush', 'paint draw b'], ['smudge', 'Smudge', 'blend s'], ['eraser', 'Eraser', 'erase e'], ['fill', 'Fill', 'bucket'], ['shape', 'Shape', 'line rectangle ellipse'], ['text', 'Text', 'type font bangla'], ['select', 'Select', 'lasso marquee'], ['transform', 'Transform', 'move scale rotate distort'], ['image', 'Import image', 'photo picture']])
     add('Tool', n, () => ed.onToolButton ? ed.onToolButton(t) : ed.setTool(t), k);
   add('Tool', 'Stamps', () => ed.onToolButton('stamp'), 'stamp studio scatter');
+  add('Panel', 'Color Coach', () => ed.coach.open(), 'palette shading tones lighting value skin hair metal glass wood fabric');
+  add('View', 'Grayscale value check (toggle)', () => { e.gray = !e.gray; e.render(); }, 'values coach');
   add('Panel', 'Stamp Studio', () => { ed.setTool('stamp'); ed.stamps.open(); }, 'stamps library 400');
   add('Tool', 'Magic Wand', () => { ed.setTool('select'); ed.selMode = 'wand'; ed.syncSelBar(); }, 'select color region');
   add('Tool', 'Gradient fill', () => ed.gradients.startFill(), 'linear radial colour');

@@ -297,3 +297,15 @@ Opacity, flow, and Apple Pencil pressure, tilt and curve use the existing contro
   - **Undo:** each placement is one undo step on the current layer.
 - **Your stamps:** "Create from artwork" uses the current layer, or the selection if there is one, cropped to its content. Import PNG, JPG, WebP, SVG or .abr tips (via the ABR importer). Search, favourites and a My Stamps category included.
 - **Not yet:** stamps ignore the selection mask and alpha lock when placed, and the dual brush and symmetry don't apply to stamps.
+
+## Version 2.3: Color Coach and stability
+- **Color Coach** (palette panel ◐ button, quick menu or command palette): a draggable panel with four tabs, using only local algorithms.
+  - **Palette:** hue-shifted 7-tone ramps in OKLab, with adjustable hue shift and contrast. Material presets for skin, hair, fabric, metal, glass, wood and nature (several variants each). Tap a tone to paint with it, save the ramp to Color Studio, or build a ramp from a reference image or the Tracing Studio reference.
+  - **Light:** an interactive lit sphere. Drag to move the light; it shows tone bands and labels for highlight, light, core shadow, reflected light and cast shadow. Shading is material-aware: wrap lighting for skin, an anisotropic band for hair, environment reflection for metal, fresnel for glass.
+  - **Guide:** step-by-step colouring (flats, then clipped Multiply shadows, clipped Add light, reflected light, specular, value check). Each step has a "Do it" button, plus recommended brushes and tips.
+  - **Tools:** boundary lock (alpha lock), a new clipped layer, shadow and highlight brushes (clipped Multiply / Add layers with an Intensity slider), and a grayscale value check with value read-outs.
+- **Fixes:**
+  - **Import Image:** robust decoding (`js/imageio.js`) with EXIF orientation and fallbacks for HEIC and SVG. The rail button is now a native file input, so a Pencil tap opens the iPad picker. Work is saved before the picker opens. The image is placed at the centre of your view, and drag-and-drop and paste are supported.
+  - **Reopened artwork:** layers were uploaded as ImageBitmaps, whose alpha WebGL never premultiplies, which caused bright fringes on soft edges. They are now uploaded correctly.
+  - **Undo history memory:** dropped steps now free their GPU textures (reshape, deleted and merged layers, applied masks). Rotate and flip are lossless with no stored pixels. The budget is 256 MB on iPad and 640 MB on desktop.
+  - A blocked-haptics console error from the quick menu.

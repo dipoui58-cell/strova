@@ -1,5 +1,6 @@
 // Color Studio: HEX / RGB / HSB editing, color harmony, history, saved palettes,
 // palette-from-photo (k-means) and palette import/export (Procreate .swatches, GIMP .gpl, JSON).
+import { decodeImage } from './imageio.js';
 import { $, toast, download, esc } from './ui.js';
 import { store } from './store.js';
 import { Slider } from './slider.js';
@@ -98,7 +99,7 @@ export class ColorStudio {
   // k-means on a downsampled copy of the photo → 8 dominant colors.
   async fromPhoto(file) {
     try {
-      const colors = extractPalette(await createImageBitmap(file), 8);
+      const colors = extractPalette(await decodeImage(file, { maxSide: 1024 }), 8);
       this.pal.setSwatches(colors); this.addPalette(file.name.replace(/\.\w+$/, '').slice(0, 24) || 'Photo palette', colors);
       toast('Palette made from photo', 1000);
     } catch { toast('Could not read that photo'); }

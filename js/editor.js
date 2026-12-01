@@ -18,6 +18,8 @@ import { Palette } from './color.js';
 import { GUIDE_TYPES, RULER_UNITS, defaultGuide, isPersp, resetVps, vpsDoc, drawGuide, drawRulers, Snapper } from './guides.js';
 import { Animation } from './animation.js';
 import { Recovery } from './recovery.js';
+import { decodeImage, imageFromTransfer } from './imageio.js';
+import { ColorCoach } from './colorcoach.js';
 import { StampStudio } from './stampstudio.js';
 import { RadialMenu } from './radial.js';
 import { CommandPalette } from './commands.js';
@@ -54,6 +56,8 @@ export class Editor {
     this.cmdk = new CommandPalette(this);
     this.radial = new RadialMenu(this);
     this.stamps = new StampStudio(this);
+    this.coach = new ColorCoach(this);
+    $('#open-coach')?.addEventListener('click', () => this.coach.toggle());
     this.recovery = new Recovery(this, imageDataToBlob);
     $('#tb-cmd').onclick = () => this.cmdk.open();
     this.guide = defaultGuide();
@@ -348,7 +352,7 @@ export class Editor {
 
   // ---------- UI ----------
   wireUI() {
-    $$('#rail .rail-btn, .tb-left [data-tool]').forEach((b) => b.addEventListener('click', () => this.onToolButton(b.dataset.tool, b)));
+    $$('#rail .rail-btn[data-tool], .tb-left [data-tool]').forEach((b) => b.addEventListener('click', () => this.onToolButton(b.dataset.tool, b)));
     $('#tb-undo').onclick = () => this.engine.undo();
     $('#tb-redo').onclick = () => this.engine.redo();
     $('#tb-done').onclick = () => this.app.showProjects();
@@ -404,11 +408,37 @@ export class Editor {
       this.drawGuides();
     }));
     $('#eyedropper').onclick = () => this.setEyedrop(!this.eyedrop);
-    $('#file-image').addEventListener('change', async (ev) => {
-      const f = ev.target.files[0]; ev.target.value = ''; if (!f) return;
-      try { const bmp = await createImageBitmap(f); this.engine.addImageLayer(bmp, f.name.replace(/\.\w+$/, '').slice(0, 24) || 'Image'); this.sel.clear(); this.setTool('transform'); toast('Drag a corner to resize · top handle rotates · Done when finished', 2600); }
-      catch { toast('Could not open that image'); }
-    });
+    // Import Image. The rail button is a real <input type=file> (a native tap opens the picker on iPad even
+    // with Apple Pencil, where script-triggered pickers can be refused). Work is saved before the picker opens
+    // because iPadOS may reclaim GPU memory while it is up.
+    for (const id of ['file-image', 'file-image-rail']) {
+      const inp = document.getElementById(id); if (!inp) continue;
+      inp.addEventListener('pointerdown', () => { if (this.project) { clearTimeout(this.saveTimer); this.save(); } });
+      inp.addEventListener('change', async (ev) => { const f = ev.target.files?.[0]; if (f) await this.importImageFile(f); ev.target.value = ''; });
+    }
+    const stage = $('#screen-editor');
+    stage.addEventListener('dragover', (ev) => { if ([...(ev.dataTransfer?.types || [])].includes('Files')) ev.preventDefault(); });
+    stage.addEventListener('drop', (ev) => { const f = imageFromTransfer(ev.dataTransfer); if (!f || !this.project) return; ev.preventDefault(); this.importImageFile(f); });
+    addEventListener('paste', (ev) => { if (!this.project || ev.target.closest?.('input,textarea')) return; const f = imageFromTransfer(ev.clipboardData); if (f) { ev.preventDefault(); this.importImageFile(f); } });
+  }
+
+  async importImageFile(f) {
+    const e = this.engine; if (!e.doc) return;
+    if (e.layer && e.doc.layers.length >= e.maxLayers) { e.onLimit?.(e.maxLayers); return; }
+    toast('Opening image…', 1200);
+    let img;
+    try { img = await decodeImage(f, { maxSide: Math.min(8192, e.g.maxTex || 8192) }); }
+    catch (err) { console.error('image import failed', err); toast('Could not open that image: ' + err.message, 3200); return; }
+    if (this.xf?.on) this.xf.commit();
+    this.stamps?.commit();
+    // place it where you are looking (centre of the visible canvas), fitted to 80% of the document
+    const r = e.paneRect(), c = e.screenToDoc(r.x + r.w / 2, r.y + r.h / 2);
+    const n = e.doc.layers.length;
+    e.addImageLayer(img, (f.name || 'Image').replace(/\.\w+$/, '').slice(0, 24) || 'Image', { cx: c[0], cy: c[1] });
+    img.close?.();
+    if (e.doc.layers.length === n) return; // layer limit
+    this.sel.clear(); this.setTool('transform');
+    toast(this.xf.on ? 'Drag a corner to resize · top handle rotates · Done when finished' : 'Image added as a new layer', 2600);
   }
 
   onToolButton(tool, btn) {

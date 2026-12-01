@@ -8,6 +8,7 @@ import { COLLECTIONS, CUSTOM, addCustom, removeCustom, getStamp, stampCanvas, st
 import { $, toast, modal, esc } from './ui.js';
 import { store } from './store.js';
 import { Slider, fmt } from './slider.js';
+import { decodeImage } from './imageio.js';
 import { parseABR } from './abr.js';
 
 export const STAMP_DEFAULT = { id: 'clouds-0', mode: 'color', size: 360, opacity: 100, rot: 0, flipX: false, flipY: false, random: .35, spacing: .7, scatter: false, pressure: true };
@@ -281,7 +282,7 @@ export class StampStudio {
           const c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
           const t = this.trim(c); if (t) { await this.saveCustom(base, t, 'svg'); n++; }
         } else {
-          const b = await createImageBitmap(f), c = this.fitCanvas(b, b.width, b.height); b.close?.();
+          const b = await decodeImage(f, { maxSide: 4096 }), c = this.fitCanvas(b, b.width, b.height); b.close?.();
           const t = this.trim(c) || c; await this.saveCustom(base, t, 'png'); n++;
         }
       } catch (err) { console.error(err); notes.push(`${f.name}: ${err.message}`); }

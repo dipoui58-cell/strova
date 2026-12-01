@@ -410,6 +410,10 @@ export class GL {
   // Upload an HTMLImageElement / ImageBitmap / canvas (straight alpha) as premultiplied.
   writeImage(t, img) {
     const gl = this.gl;
+    // WebGL ignores UNPACK_PREMULTIPLY_ALPHA for ImageBitmap sources, so a straight-alpha bitmap would be
+    // stored unpremultiplied (glowing fringes on soft edges after reopening a project). Go through a 2D canvas,
+    // whose upload honours the flag.
+    if (typeof ImageBitmap !== 'undefined' && img instanceof ImageBitmap) { const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; c.getContext('2d').drawImage(img, 0, 0); img = c; }
     gl.bindTexture(gl.TEXTURE_2D, t.tex);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, img);

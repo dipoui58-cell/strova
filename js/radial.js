@@ -26,6 +26,7 @@ export const RADIAL_ACTIONS = {
   focus: { label: 'Focus mode', icon: I('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>'), run: (ed) => ed.el.classList.toggle('ui-hidden') },
   split: { label: 'Split canvas', icon: I('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/>'), run: (ed) => ed.toggleSplit() },
   stamps: { label: 'Stamps', icon: I('<path d="M9.5 4.5a2.5 2.5 0 0 1 5 0c0 1.6-1.2 2.4-1.2 4.2V11H18a2 2 0 0 1 2 2v2H4v-2a2 2 0 0 1 2-2h4.7V8.7c0-1.8-1.2-2.6-1.2-4.2Z"/><path d="M5 18.5h14"/>'), run: (ed) => { ed.setTool('stamp'); ed.stamps.open(); } },
+  coach: { label: 'Color Coach', icon: I('<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/>'), run: (ed) => ed.coach.toggle() },
   cmd: { label: 'Search commands', icon: I('<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>'), run: (ed) => ed.cmdk.open() },
 };
 export const RADIAL_DEFAULT = ['undo', 'eyedrop', 'size', 'color', 'layers', 'transform'];
@@ -45,7 +46,7 @@ export class RadialMenu {
     this.cx = Math.max(R + 34, Math.min(W - R - 34, x)); this.cy = Math.max(R + 34, Math.min(H - R - 34, y));
     this.render(); this.el.hidden = false;
     requestAnimationFrame(() => this.el.classList.add('open'));
-    navigator.vibrate?.(8);
+    try { if (navigator.userActivation?.hasBeenActive !== false) navigator.vibrate?.(8); } catch { /* no haptics */ }
   }
   close() { this.el.classList.remove('open'); this.el.hidden = true; this.el.innerHTML = ''; }
 

@@ -3,6 +3,7 @@
 // Lightbox (multiply), adjustable grid and automatic outline extraction into a new editable layer.
 import { $, toast, esc } from './ui.js';
 import { store } from './store.js';
+import { decodeImage } from './imageio.js';
 import { Slider } from './slider.js';
 
 const MAX_SIDE = 2048;
@@ -25,7 +26,7 @@ export class Tracing {
 
   // ---------- data ----------
   async add(blob, params = {}) {
-    let bmp; try { bmp = await createImageBitmap(blob); } catch { toast('Could not open that image'); return; }
+    let bmp; try { bmp = await decodeImage(blob, { maxSide: 4096 }); } catch (err) { toast('Could not open that image: ' + err.message, 3000); return; }
     const d = this.e.doc, k = Math.min(MAX_SIDE / Math.max(bmp.width, bmp.height), 1);
     const src = new OffscreenCanvas(Math.round(bmp.width * k), Math.round(bmp.height * k));
     src.getContext('2d').drawImage(bmp, 0, 0, src.width, src.height); bmp.close?.();
