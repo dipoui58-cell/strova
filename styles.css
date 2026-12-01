@@ -647,3 +647,40 @@ input[type=range]::-webkit-slider-thumb { width: 20px; height: 20px; margin-top:
 @keyframes wn-in { from { opacity: 0; transform: translateY(8px); } }
 @media (max-width: 520px) { .wn-card { padding: 18px 16px 10px; border-radius: 18px; } .wn-head h2 { font-size: 19px; } }
 @media (prefers-reduced-motion: reduce) { .wn-card, .wn-item, .wn-back { transition: none; animation: none; } }
+
+/* Stamp Studio */
+#stamp-studio { position: absolute; right: 12px; top: 64px; bottom: 12px; width: min(460px, calc(100vw - 24px)); display: flex; flex-direction: column; z-index: 40; padding: 12px; gap: 8px; }
+#stamp-studio .panel-head { display: flex; align-items: center; justify-content: space-between; }
+#stamp-studio .panel-head h3 { margin: 0; font-size: 16px; }
+#stamp-studio .ss-head-btns { display: flex; gap: 4px; }
+#stamp-studio .icon-btn { width: 34px; height: 34px; border-radius: 10px; font-size: 16px; }
+#ss-search { width: 100%; padding: 9px 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,.08); background: rgba(0,0,0,.25); color: inherit; font-size: 14px; }
+.ss-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 132px 1fr; gap: 8px; }
+#ss-cats { overflow: auto; display: flex; flex-direction: column; gap: 2px; }
+#ss-cats button { display: flex; align-items: center; gap: 8px; padding: 7px 8px; border: 0; border-radius: 9px; background: none; color: #c9c9ce; font-size: 12.5px; text-align: left; }
+#ss-cats button.active { background: rgba(212,242,90,.14); color: #D4F25A; }
+#ss-cats .ss-ic { width: 18px; height: 18px; display: grid; place-items: center; flex: none; font-size: 13px; }
+#ss-cats .ss-ic svg { width: 18px; height: 18px; }
+#ss-grid { overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; align-content: start; }
+.ss-card { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 4px 6px; border-radius: 12px; border: 1px solid rgba(255,255,255,.06); background: rgba(255,255,255,.03); color: #dcdce0; }
+.ss-card canvas { width: 76px; height: 76px; border-radius: 8px; background: repeating-conic-gradient(#3a3a40 0 25%, #2c2c31 0 50%) 0 0 / 14px 14px; }
+.ss-card.active { border-color: #D4F25A; background: rgba(212,242,90,.08); }
+.ss-name { font-size: 11px; line-height: 1.2; text-align: center; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ss-fav, .ss-del { position: absolute; top: 3px; font-size: 13px; color: #9a9aa2; padding: 2px 4px; }
+.ss-fav { right: 3px; } .ss-fav.on { color: #f2c84b; } .ss-del { left: 3px; }
+.ss-ctrl { border-top: 1px solid rgba(255,255,255,.07); padding-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+.ss-top { display: flex; gap: 10px; align-items: center; }
+#ss-prev { width: 80px; height: 80px; border-radius: 12px; flex: none; background: repeating-conic-gradient(#3a3a40 0 25%, #2c2c31 0 50%) 0 0 / 14px 14px; }
+.ss-segs { flex: 1; display: flex; flex-direction: column; gap: 6px; }
+.ss-segs .seg { display: flex; gap: 2px; background: rgba(0,0,0,.25); border-radius: 10px; padding: 2px; }
+.ss-segs .seg button { flex: 1; border: 0; border-radius: 8px; padding: 6px 4px; background: none; color: #c9c9ce; font-size: 12.5px; }
+.ss-segs .seg button.active { background: #D4F25A; color: #141414; }
+.ss-toggles { display: flex; gap: 4px; }
+.ss-toggles button { flex: 1; border: 1px solid rgba(255,255,255,.08); border-radius: 8px; padding: 5px 4px; background: none; color: #c9c9ce; font-size: 12px; }
+.ss-toggles button.on { border-color: #D4F25A; color: #D4F25A; }
+#ss-sliders { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+.ss-actions { display: flex; gap: 6px; } .ss-actions button { flex: 1; font-size: 13px; padding: 8px; }
+#stamp-bar { position: absolute; left: 50%; bottom: 76px; transform: translateX(-50%); z-index: 45; display: flex; gap: 6px; padding: 6px; border-radius: 14px; background: rgba(28,28,31,.96); box-shadow: 0 8px 24px rgba(0,0,0,.45); }
+#stamp-bar button { border: 0; border-radius: 10px; padding: 9px 14px; background: rgba(255,255,255,.06); color: #eee; font-size: 14px; }
+#stamp-bar button.primary { background: #D4F25A; color: #141414; font-weight: 600; }
+@media (max-width: 720px) { #stamp-studio { top: auto; height: 72vh; left: 12px; width: auto; } .ss-body { grid-template-columns: 104px 1fr; } #ss-sliders { grid-template-columns: 1fr; } }

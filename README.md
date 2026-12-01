@@ -285,3 +285,15 @@ Opacity, flow, and Apple Pencil pressure, tilt and curve use the existing contro
   - Recovery copies are hidden from Versions and deleted when the artwork is closed normally.
 - **What's New** (`js/whatsnew.js`): shown once per version, with release notes and NEW, IMPROVED and FIXED badges. The full history is under Settings → What's new, the ⋯ menu and the command palette.
   - **For every future release:** add an entry at the top of `RELEASES`, bump `APP_VERSION`, and bump `VERSION` in `sw.js`.
+
+## Version 2.2: Stamp Studio
+- **400 original stamps** in 16 collections of 25: Clouds, Water, Trees, Flowers, Fire, Smoke, Mountains, Galaxy, Weather, Magic, Animals, Architecture, Character Builder, Light & Shadow, Materials and Cinematic Effects.
+  - Every stamp is drawn procedurally in `js/stamps/` and rendered at 512 px when needed. No image assets are shipped; see `STAMPS-LICENSE.md` for the manifest.
+  - Thumbnails render lazily as they scroll into view, and LRU caches keep memory bounded.
+- **Stamp tool** (rail button or ⋯ / command palette → Stamp Studio):
+  - **Tap:** places a stamp that stays editable. Drag inside to move it, drag a corner to scale and rotate it (snaps to 45°), and use Flip / Done / Cancel in the bar. Tapping elsewhere or switching tools commits it; Undo removes it.
+  - **Scatter:** drag to place stamps along the path, with spacing, randomness (size, rotation, offset, flip, opacity) and Pencil pressure.
+  - **Modes and controls:** Color (as designed), Mono (your colour, keeping shading) or Outline; size, opacity, rotation and flip. Works with Pencil and touch.
+  - **Undo:** each placement is one undo step on the current layer.
+- **Your stamps:** "Create from artwork" uses the current layer, or the selection if there is one, cropped to its content. Import PNG, JPG, WebP, SVG or .abr tips (via the ABR importer). Search, favourites and a My Stamps category included.
+- **Not yet:** stamps ignore the selection mask and alpha lock when placed, and the dual brush and symmetry don't apply to stamps.

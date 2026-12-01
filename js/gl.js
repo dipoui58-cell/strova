@@ -116,7 +116,7 @@ void main(){ v_uv = a_pos * .5 + .5; vec3 p = u_mat * vec3(v_uv * u_size, 1.); g
 
 const FS_VIEW = `#version 300 es
 precision highp float;
-in vec2 v_uv; uniform sampler2D u_tex; uniform float u_gray; uniform vec4 u_bg; uniform float u_screen;
+in vec2 v_uv; uniform sampler2D u_tex; uniform float u_gray; uniform vec4 u_bg; uniform float u_screen; uniform float u_opacity;
 out vec4 o;
 vec4 tap(vec2 uv){ return texture(u_tex, uv); }
 void main(){
@@ -141,7 +141,7 @@ void main(){
   if (u_screen > .5 && u_bg.a < .5) { vec2 q = floor(gl_FragCoord.xy / 12.); float k = mod(q.x + q.y, 2.) < 1. ? .94 : .80; c = c + vec4(vec3(k), 1.) * (1. - c.a); }
   c = c + u_bg * (1. - c.a);
   if (u_gray > .5) { float l = dot(c.rgb, vec3(.2126, .7152, .0722)); c.rgb = vec3(l); }
-  o = c;
+  o = c * u_opacity;
 }`;
 
 // Smudge / wet-paint deposit: pickup buffer masked by the brush tip.
@@ -356,7 +356,7 @@ export class GL {
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, src.tex); gl.uniform1i(u.u_tex, 0);
       const a = 2 / s;
       gl.uniformMatrix3fv(u.u_mat, false, new Float32Array([a, 0, 0, 0, a, 0, -(px - s / 2) * a - 1, -(py - s / 2) * a - 1, 1]));
-      gl.uniform2f(u.u_size, W, H); gl.uniform1f(u.u_gray, 0); gl.uniform4f(u.u_bg, 0, 0, 0, 0); gl.uniform1f(u.u_screen, 0);
+      gl.uniform2f(u.u_size, W, H); gl.uniform1f(u.u_gray, 0); gl.uniform4f(u.u_bg, 0, 0, 0, 0); gl.uniform1f(u.u_screen, 0); gl.uniform1f(u.u_opacity, 1);
       gl.enable(gl.BLEND); gl.blendColor(0, 0, 0, Math.min(1, k)); gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA);
       gl.drawArrays(gl.TRIANGLES, 0, 6); gl.disable(gl.BLEND);
     }
@@ -379,12 +379,12 @@ export class GL {
   }
 
   // Draw texture `src` (size sw x sh in doc px) through matrix `mat` (doc px -> clip of dst).
-  draw(dst, src, mat, { gray = 0, bg = [0, 0, 0, 0], blend = false, screen = 0 } = {}) {
+  draw(dst, src, mat, { gray = 0, bg = [0, 0, 0, 0], blend = false, screen = 0, opacity = 1 } = {}) {
     const gl = this.gl; const { p, u } = this.progs.view;
     this.bind(dst); gl.useProgram(p); gl.bindVertexArray(this.quadVAO);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, src.tex); gl.uniform1i(u.u_tex, 0);
     gl.uniformMatrix3fv(u.u_mat, false, mat); gl.uniform2f(u.u_size, src.w, src.h);
-    gl.uniform1f(u.u_gray, gray); gl.uniform4fv(u.u_bg, bg); gl.uniform1f(u.u_screen, screen);
+    gl.uniform1f(u.u_gray, gray); gl.uniform4fv(u.u_bg, bg); gl.uniform1f(u.u_screen, screen); gl.uniform1f(u.u_opacity, opacity);
     if (blend) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); }
     gl.drawArrays(gl.TRIANGLES, 0, 6);
     gl.disable(gl.BLEND);

@@ -18,6 +18,7 @@ import { Palette } from './color.js';
 import { GUIDE_TYPES, RULER_UNITS, defaultGuide, isPersp, resetVps, vpsDoc, drawGuide, drawRulers, Snapper } from './guides.js';
 import { Animation } from './animation.js';
 import { Recovery } from './recovery.js';
+import { StampStudio } from './stampstudio.js';
 import { RadialMenu } from './radial.js';
 import { CommandPalette } from './commands.js';
 import { Panels } from './panels.js';
@@ -52,6 +53,7 @@ export class Editor {
     this.panels = new Panels(this);
     this.cmdk = new CommandPalette(this);
     this.radial = new RadialMenu(this);
+    this.stamps = new StampStudio(this);
     this.recovery = new Recovery(this, imageDataToBlob);
     $('#tb-cmd').onclick = () => this.cmdk.open();
     this.guide = defaultGuide();
@@ -135,6 +137,7 @@ export class Editor {
 
   async close() {
     clearTimeout(this.saveTimer);
+    this.stamps?.commit();
     if (this.xf?.on) this.xf.commit();
     this.sel?.clear();
     this.tracing?.unload(); this.studio?.close(); this.tracing?.close(); this.anim?.stop(); this.setGuideEdit?.(false);
@@ -153,7 +156,7 @@ export class Editor {
     e.onChange = (ids) => { this.nav?.refresh(); this.anim?.refresh(); this.autoSnapshot(); ids.forEach((id) => this.dirtyLayers.add(id)); this.scheduleSave(); this.refreshThumbs(false, ids); };
     e.onLayers = () => this.renderLayers();
     this.sel = new Selection(e); this.xf = new Transformer(e, this.sel); this.selMode = 'lasso';
-    e.beforeHistory = () => { if (!this.xf.on) return false; this.xf.cancel(); this.setTool('brush'); return true; };
+    e.beforeHistory = () => { if (this.stamps?.pending) { this.stamps.discard(); return true; } if (!this.xf.on) return false; this.xf.cancel(); this.setTool('brush'); return true; };
     e.onReshape = () => { this.engine.fitView(); this.drawGuides(); this.tracing.draw(); this.nav.refresh(); };
     e.onLimit = (n) => toastLimit(n);
     e.onView = (v) => { $('#zoom-val').textContent = `${Math.round(v.zoom * 100)}%`; this.drawGuides(); this.tracing?.draw(); this.nav?.draw(); };
@@ -175,7 +178,7 @@ export class Editor {
     const doc = (pt) => { const [x, y] = e.screenToDoc(pt.sx, pt.sy); return { x, y, p: pt.p, alt: pt.alt, az: pt.az, t: pt.t }; };
 
     this.input = new Input($('#gl'), {
-      fingerMode: () => (this.prefs.fingerTool === 'none' ? 'none' : 'draw'),
+      fingerMode: () => (this.tool === 'stamp' || this.prefs.fingerTool !== 'none' ? 'draw' : 'none'),
       hover: (pt) => { this.cursor = pt; this.drawGuides(); },
       drawStart: (pt, kind) => {
         closeMenus(); this.cursor = null;
@@ -193,8 +196,8 @@ export class Editor {
         }
         if (this.eyedrop) { const c = e.pick(d.x, d.y); if (c) this.palette.set(c); this.setEyedrop(false); activeTool = null; return; }
         if (this.tracing.moving || this.tracing.cropping) { this.tracing.dragStart(d); activeTool = 'refmove'; return; }
-        activeTool = kind === 'touch' ? this.prefs.fingerTool : this.tool;
-        if (['brush', 'eraser', 'smudge', 'shape', 'fill'].includes(activeTool) && e.layer?.locked) { toast('Layer is locked'); activeTool = null; return; }
+        activeTool = kind === 'touch' ? (this.tool === 'stamp' ? 'stamp' : this.prefs.fingerTool) : this.tool;
+        if (['brush', 'eraser', 'smudge', 'shape', 'fill', 'stamp'].includes(activeTool) && e.layer?.locked) { toast('Layer is locked'); activeTool = null; return; }
         e.dabTransform = symmetryTransform(this.prefs.symmetry, this.prefs.symSegments);
         if (activeTool === 'brush' || activeTool === 'eraser' || activeTool === 'smudge') {
           e.beginStroke(this.strokeParams(activeTool)); e.strokePoint(d);
@@ -202,6 +205,7 @@ export class Editor {
           qsPts = [d]; qsLast = d; shaped = false; qsClear();
         } else if (activeTool === 'shape') {
           shapeStart = d; e.beginStroke({ ...this.strokeParams('shape'), streamline: 0 });
+        } else if (activeTool === 'stamp') { if (!this.stamps.down(d, pt)) activeTool = null;
         } else if (activeTool === 'fill') {
           e.floodFill(d.x, d.y, this.palette.rgb, 40); this.palette.pushRecent(); activeTool = null;
         } else if (activeTool === 'text') { this.addText(d); activeTool = null; }
@@ -224,6 +228,7 @@ export class Editor {
         if (snap && (activeTool === 'brush' || activeTool === 'eraser' || activeTool === 'smudge')) { for (const q of snap.feed(pts.map(doc))) e.strokePoint(q); return; }
         if (activeTool === 'shape') { e.restroke(shapePoints(this.shapeKind, shapeStart, doc(pts[pts.length - 1]))); return; }
         if (activeTool === 'refmove') { this.tracing.dragMove(doc(pts[pts.length - 1])); return; }
+        if (activeTool === 'stamp') { for (const q of pts) this.stamps.move(doc(q), q); return; }
         if (activeTool === 'select') {
           const d = doc(pts[pts.length - 1]);
           if (this.selMode === 'lasso') for (const p of pts) this.selDraft.push(doc(p));
@@ -262,6 +267,7 @@ export class Editor {
         if (activeTool === 'wand') { activeTool = null; const w = this.wand; if (w?.raf) { clearTimeout(w.raf); this.wandRun(); } this.wand = null; this.savePrefs(); return; }
         if (snap) { for (const q of snap.flush()) e.strokePoint(q); snap = null; }
         if (activeTool === 'refmove') { this.tracing.dragEnd(); activeTool = null; return; }
+        if (activeTool === 'stamp') { this.stamps.up(); activeTool = null; return; }
         if (activeTool === 'select') {
           const path = this.selDraft || [];
           let len = 0; for (let i = 1; i < path.length; i++) len += Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y);
@@ -273,7 +279,7 @@ export class Editor {
         e.dabTransform = null;
         activeTool = null; shapeStart = null; shaped = false;
       },
-      drawCancel: () => { if (activeTool === 'gradient') { activeTool = null; this.gradients.cancel(); return; } qsClear(); this.selDraft = null; this.xfDrag = null; if (activeTool === 'select' || activeTool === 'transform') { activeTool = null; this.drawGuides(); return; } if (activeTool) e.cancelStroke(); e.dabTransform = null; activeTool = null; shaped = false; },
+      drawCancel: () => { if (activeTool === 'stamp') { this.stamps.cancel(); activeTool = null; return; } if (activeTool === 'gradient') { activeTool = null; this.gradients.cancel(); return; } qsClear(); this.selDraft = null; this.xfDrag = null; if (activeTool === 'select' || activeTool === 'transform') { activeTool = null; this.drawGuides(); return; } if (activeTool) e.cancelStroke(); e.dabTransform = null; activeTool = null; shaped = false; },
       gesture: (g) => {
         if (!e.doc) return;
         if (g.start && e.split && e.focusPane(g.cx, g.cy)) this.applySplitUI();
@@ -407,6 +413,7 @@ export class Editor {
 
   onToolButton(tool, btn) {
     if (tool === 'image') { $('#file-image').click(); return; }
+    if (tool === 'stamp' && this.tool === 'stamp') { this.stamps.toggle(); return; }
     if (tool === 'more') { btn.setAttribute('data-menu-anchor', ''); this.moreMenu(btn, 'right'); return; }
     if (tool === this.tool && ['brush', 'eraser', 'smudge', 'shape'].includes(tool)) { this.togglePanel('brush-panel'); return; }
     this.setTool(tool);
@@ -414,6 +421,7 @@ export class Editor {
 
   setTool(tool) {
     this.gradFill = false;
+    if (tool !== 'stamp') { this.stamps?.commit(); this.stamps?.close(); if (this.tool === 'stamp' && ['brush', 'eraser', 'smudge', 'shape'].includes(tool)) setTimeout(() => this.togglePanel('brush-panel', true)); } else if (this.tool !== 'stamp') this.stamps?.open();
     this.tool = tool;
     $$('#rail .rail-btn').forEach((b) => b.classList.toggle('active', b.dataset.tool === tool));
     $$('.tb-left [data-tool]').forEach((b) => b.classList.toggle('active', b.dataset.tool === tool));
@@ -454,7 +462,7 @@ export class Editor {
   }
 
   togglePanel(id, show) {
-    const p = $(`#${id}`), isCollapsed = p.classList.contains('collapsed');
+    const p = $(`#${id}`), isCollapsed = p.classList.contains('collapsed') || p.classList.contains('closing'); // a close still animating counts as closed
     const collapse = show === undefined ? !isCollapsed : !show;
     if (collapse === isCollapsed) return;
     clearTimeout(p._t);
@@ -791,6 +799,7 @@ export class Editor {
       const dpr = Math.min(devicePixelRatio || 1, 2);
       this._gctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       drawSelectionOverlay(this._gctx, this.engine, this.sel, this.xf, this.selDraft);
+      this.stamps?.drawOverlay(this._gctx);
       const cp = this.cursor;
       if (cp && this.prefs.brushCursor && ['brush', 'eraser', 'smudge'].includes(this.tool)) {
         const r = Math.max(2, this.strokeParams(this.tool).size * this.engine.view.zoom / 2), x = this._gctx;

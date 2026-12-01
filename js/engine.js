@@ -228,7 +228,7 @@ export class Engine {
       if (s.target === 'mask' && l.mask) { g.copy(this.work, l.mask); g.applyStroke(this.work, this.mask, [1, 1, 1], s.opacity, s.mode, false, this.sel, s.dualTex); mask = this.work; }
       else { g.copy(this.work, l.t); g.applyStroke(this.work, this.mask, s.rgb, s.opacity, s.mode, l.alphaLock, this.sel, s.dualTex); src = this.work; }
     } else if (this.floating && active) {
-      g.copy(this.work, l.t); g.draw(this.work, this.floating.tex, this.floating.mat, { blend: true }); src = this.work;
+      g.copy(this.work, l.t); g.draw(this.work, this.floating.tex, this.floating.mat, { blend: true, opacity: this.floating.opacity ?? 1 }); src = this.work;
     }
     if (!l.clip || i === 0) { clipBase = l.visible ? src : null; if (!l.visible) return [a, b, clipBase]; }
     else if (!l.visible || !clipBase) return [a, b, clipBase];

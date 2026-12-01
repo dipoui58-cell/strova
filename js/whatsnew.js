@@ -17,9 +17,18 @@ const ICON = {
   brush: '<path d="M18.4 2.6a2 2 0 0 1 3 3L12 15l-4 1 1-4Z"/><path d="M7 21c-2 0-4-1-4-3 1 0 3-1 3-3a3 3 0 0 1 6 0c0 3-3 6-5 6Z"/>',
   fix: '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18v3h3l6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4Z"/>',
   layers: '<path d="m12 2 10 5-10 5L2 7Z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/>',
+  stamp: '<path d="M9.5 4.5a2.5 2.5 0 0 1 5 0c0 1.6-1.2 2.4-1.2 4.2V11H18a2 2 0 0 1 2 2v2H4v-2a2 2 0 0 1 2-2h4.7V8.7c0-1.8-1.2-2.6-1.2-4.2Z"/><path d="M5 18.5h14"/>',
+  scatter: '<circle cx="6" cy="7" r="2"/><circle cx="16" cy="5" r="1.5"/><circle cx="11" cy="13" r="2.5"/><circle cx="18" cy="15" r="1.8"/><circle cx="6" cy="18" r="1.4"/>',
 };
-export const APP_VERSION = '2.1';
+export const APP_VERSION = '2.2';
 export const RELEASES = [
+  { version: '2.2', date: '2026-12-01', tagline: 'Stamp a whole world in seconds.', items: [
+    { tag: 'NEW', icon: 'stamp', title: 'Stamp Studio', desc: '400 original stamps in 16 collections: clouds, water, trees, flowers, fire, smoke, mountains, galaxy, weather, magic, animals, architecture, character builder, light & shadow, materials and cinematic effects.' },
+    { tag: 'NEW', icon: 'scatter', title: 'Tap or scatter', desc: 'Tap to place a stamp, then move, scale and rotate it before it’s committed. Or drag to scatter stamps with spacing, randomness and Pencil pressure.' },
+    { tag: 'NEW', icon: 'sparkle', title: 'Color, Mono and Outline', desc: 'Use stamps as designed, tinted with your colour, or as clean outlines. Size, opacity, rotation and flip controls.' },
+    { tag: 'NEW', icon: 'import', title: 'Your own stamps', desc: 'Create a stamp from your artwork or selection, or import PNG, SVG and compatible .ABR tips. Favorites and search included.' },
+    { tag: 'IMPROVED', icon: 'layers', title: 'Undo-friendly', desc: 'Every stamp or scatter stroke is a single undo step on the current layer.' },
+  ] },
   { version: '2.1', date: '2026-11-30', tagline: 'Your creative workspace just got better.', items: [
     { tag: 'NEW', icon: 'pencil', title: 'Professional Pencils', desc: '30 pencils with real paper tooth: pressure fills the grain, tilt shades with the side of the lead, graphite builds up. Blending stumps and lifting erasers included.' },
     { tag: 'NEW', icon: 'radial', title: 'Radial Quick Menu', desc: 'Touch and hold one finger on the canvas. Six customizable actions, always within reach.' },
