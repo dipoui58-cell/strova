@@ -21,7 +21,7 @@ const base = {
   shape: null, grainTex: null, shapeInvert: false, grainInvert: false, flowMul: 1, sizeScale: 1,
   pCurve: null, velocitySize: 0, velocityOpacity: 0, hueJitter: 0, satJitter: 0, briJitter: 0, wetMix: 0, paintLoad: 1,
   ...WC_DEFAULTS,
-  tooth: 0, tiltRound: 0, lift: 0, // pencil engine: paper tooth fill, tilt → side-of-lead ellipse, graphite lifting
+  tooth: 0, tiltRound: 0, lift: 0, graphite: 0, speckle: 0, // pencil engine (graphite = darkness ceiling of the lead, speckle = flakes): paper tooth fill, tilt → side-of-lead ellipse, graphite lifting
   dualShape: null, dualSize: .5, dualSpacing: .35, dualScatter: .6, dualCount: 1, dualRot: 1, dualMode: 'multiply', // dual brush
 };
 
@@ -30,28 +30,31 @@ const base = {
 // stumps (wet mix = live smudge) and erasers that lift graphite from the paper's peaks first.
 const PC = (id, name, p) => ({ id, name, cat: 'Pencils', shape: null, grainTex: 'g-tooth', grain: .55, grainScale: .8, tooth: .75, angleMode: 'azimuth', tiltRound: .55, spacing: .07, pressureSize: .25, pressureOpacity: .75, tiltSize: 1.6, tiltOpacity: .45, taper: .15, smoothing: .2, buildup: 'over', defaultSize: 22, ...p });
 const PENCILS = [
-  PC('pc-4h', 'Pencil 4H', { hardness: .85, maxSize: 10, flowMul: .32, tooth: .9, grainTex: 'g-smooth', grainScale: 0.51, tiltSize: .8 }),
-  PC('pc-2h', 'Pencil 2H', { hardness: .78, maxSize: 12, flowMul: .45, tooth: .85, grainTex: 'g-smooth', grainScale: 0.58 }),
-  PC('pc-hb', 'Pencil HB', { hardness: .65, maxSize: 15, flowMul: .62, tooth: .78 }),
-  PC('pc-2b', 'Pencil 2B', { hardness: .55, maxSize: 18, flowMul: .75, tooth: .7 }),
-  PC('pc-4b', 'Pencil 4B', { hardness: .45, maxSize: 22, flowMul: .85, tooth: .62, grainScale: 0.96 }),
-  PC('pc-6b', 'Pencil 6B', { hardness: .38, maxSize: 26, flowMul: .92, tooth: .55, grainScale: 1.02, grain: .65 }),
-  PC('pc-8b', 'Pencil 8B', { hardness: .3, maxSize: 32, flowMul: 1, tooth: .48, grainScale: 1.12, grain: .7, grainTex: 'g-paper' }),
-  PC('pc-mech3', 'Mechanical 0.3', { shape: null, hardness: .9, maxSize: 4, flowMul: .55, tooth: .8, grainTex: 'g-smooth', grainScale: 0.45, tiltSize: 0, tiltRound: 0, pressureSize: .1, taper: 0, smoothing: .35 }),
-  PC('pc-mech5', 'Mechanical 0.5', { shape: null, hardness: .88, maxSize: 7, flowMul: .62, tooth: .75, grainTex: 'g-smooth', grainScale: 0.51, tiltSize: 0, tiltRound: 0, pressureSize: .1, taper: 0, smoothing: .3 }),
-  PC('pc-mech7', 'Mechanical 0.7 2B', { shape: null, hardness: .82, maxSize: 10, flowMul: .78, tooth: .65, tiltSize: .2, tiltRound: .2, pressureSize: .12, taper: 0, smoothing: .3 }),
-  PC('pc-clutch', 'Clutch Lead 2mm', { hardness: .6, maxSize: 20, flowMul: .8, tooth: .65, tiltSize: 2.6, tiltRound: .7, tiltOpacity: .55 }),
-  PC('pc-sketch', 'Sketching Pencil', { hardness: .55, maxSize: 18, flowMul: .7, tooth: .7, angleJitter: .25, velocitySize: .35, velocityOpacity: .3, smoothing: .1, taper: .3 }),
-  PC('pc-shade', 'Shading Pencil', { hardness: .3, maxSize: 60, defaultSize: 35, flowMul: .32, tooth: .85, grainScale: 0.96, tiltSize: 3, tiltRound: .8, tiltOpacity: .6, pressureOpacity: .85, spacing: .05 }),
-  PC('pc-flat', 'Flat Sketch Pencil', { shape: 'square', roundness: .3, angleMode: 'direction', hardness: .7, maxSize: 26, flowMul: .75, tooth: .7, tiltRound: 0, tiltSize: .6 }),
-  PC('pc-stick', 'Graphite Stick', { shape: 'chalk', hardness: .45, maxSize: 90, defaultSize: 40, flowMul: .7, tooth: .75, grainScale: 1.12, tiltSize: 2.2, tiltRound: .75, spacing: .05 }),
-  PC('pc-woodless', 'Woodless Graphite', { hardness: .4, maxSize: 40, flowMul: .9, tooth: .58, grainTex: 'g-paper', grainScale: 1.12, grain: .7, tiltSize: 2.4, tiltRound: .7 }),
-  PC('pc-powder', 'Graphite Powder', { shape: null, hardness: 0, maxSize: 260, defaultSize: 45, flowMul: .1, tooth: .5, grain: .45, grainTex: 'g-paper', grainScale: 1.6, angleMode: 'fixed', tiltRound: 0, tiltSize: .5, pressureOpacity: .9, spacing: .06, taper: 0 }),
+  // Graded leads differ the way real ones do: hard leads (H) are pale, crisp, need pressure and ride the paper's peaks;
+  // soft leads (B) go dark fast, crumble into flakes, sink into the tooth and widen when tilted. `graphite` is the
+  // darkest tone the lead can reach however much it is layered.
+  PC('pc-4h', 'Pencil 4H', { graphite: .38, speckle: .12, hardness: .9, maxSize: 9, flowMul: .4, tooth: .95, grainTex: 'g-smooth', grainScale: .5, grain: .45, pCurve: [.45, .2, .85, .7], pressureSize: .12, tiltSize: .7, tiltRound: .4, tiltOpacity: .5, velocityOpacity: .12, taper: .2 }),
+  PC('pc-2h', 'Pencil 2H', { graphite: .5, speckle: .18, hardness: .84, maxSize: 11, flowMul: .52, tooth: .88, grainTex: 'g-smooth', grainScale: .56, grain: .5, pCurve: [.4, .25, .8, .75], pressureSize: .16, tiltSize: 1, tiltRound: .45, velocityOpacity: .14 }),
+  PC('pc-hb', 'Pencil HB', { graphite: .68, speckle: .28, hardness: .72, maxSize: 14, flowMul: .58, tooth: .78, grainScale: .7, pressureSize: .22, tiltSize: 1.4, velocityOpacity: .15 }),
+  PC('pc-2b', 'Pencil 2B', { graphite: .78, speckle: .38, hardness: .6, maxSize: 18, flowMul: .72, tooth: .68, grainScale: .8, pCurve: [.3, .38, .7, .85], pressureSize: .28, tiltSize: 1.7, tiltRound: .6, velocityOpacity: .15 }),
+  PC('pc-4b', 'Pencil 4B', { graphite: .86, speckle: .5, hardness: .5, maxSize: 22, flowMul: .84, tooth: .6, grainScale: .92, grain: .6, pCurve: [.2, .42, .6, .9], pressureSize: .32, tiltSize: 2, tiltRound: .65, velocityOpacity: .15 }),
+  PC('pc-6b', 'Pencil 6B', { graphite: .92, speckle: .6, hardness: .42, maxSize: 26, flowMul: .93, tooth: .52, grainScale: 1.02, grain: .65, pCurve: [.15, .46, .5, .95], pressureSize: .36, tiltSize: 2.3, tiltRound: .7, tiltOpacity: .4, velocityOpacity: .15 }),
+  PC('pc-8b', 'Pencil 8B', { graphite: .96, speckle: .7, hardness: .36, maxSize: 32, flowMul: 1, tooth: .45, grainScale: 1.12, grain: .7, grainTex: 'g-paper', pCurve: [.12, .5, .45, 1], pressureSize: .4, tiltSize: 2.6, tiltRound: .72, tiltOpacity: .38, velocityOpacity: .15 }),
+  PC('pc-mech3', 'Mechanical 0.3', { graphite: 0.7, speckle: 0.15, shape: null, hardness: .9, maxSize: 4, flowMul: .55, tooth: .8, grainTex: 'g-smooth', grainScale: 0.45, tiltSize: 0, tiltRound: 0, pressureSize: .1, taper: 0, smoothing: .35 }),
+  PC('pc-mech5', 'Mechanical 0.5', { graphite: 0.7, speckle: 0.18, shape: null, hardness: .88, maxSize: 7, flowMul: .62, tooth: .75, grainTex: 'g-smooth', grainScale: 0.51, tiltSize: 0, tiltRound: 0, pressureSize: .1, taper: 0, smoothing: .3 }),
+  PC('pc-mech7', 'Mechanical 0.7 2B', { graphite: 0.78, speckle: 0.3, shape: null, hardness: .82, maxSize: 10, flowMul: .78, tooth: .65, tiltSize: .2, tiltRound: .2, pressureSize: .12, taper: 0, smoothing: .3 }),
+  PC('pc-clutch', 'Clutch Lead 2mm', { graphite: 0.8, speckle: 0.35, hardness: .6, maxSize: 20, flowMul: .8, tooth: .65, tiltSize: 2.6, tiltRound: .7, tiltOpacity: .55 }),
+  PC('pc-sketch', 'Sketching Pencil', { graphite: 0.75, speckle: 0.3, hardness: .55, maxSize: 18, flowMul: .7, tooth: .7, angleJitter: .25, velocitySize: .35, velocityOpacity: .3, smoothing: .1, taper: .3 }),
+  PC('pc-shade', 'Shading Pencil', { graphite: 0.85, speckle: 0.4, hardness: .3, maxSize: 60, defaultSize: 35, flowMul: .32, tooth: .85, grainScale: 0.96, tiltSize: 3, tiltRound: .8, tiltOpacity: .6, pressureOpacity: .85, spacing: .05 }),
+  PC('pc-flat', 'Flat Sketch Pencil', { graphite: 0.75, speckle: 0.3, shape: 'square', roundness: .3, angleMode: 'direction', hardness: .7, maxSize: 26, flowMul: .75, tooth: .7, tiltRound: 0, tiltSize: .6 }),
+  PC('pc-stick', 'Graphite Stick', { graphite: 0.9, speckle: 0.5, shape: 'chalk', hardness: .45, maxSize: 90, defaultSize: 40, flowMul: .7, tooth: .75, grainScale: 1.12, tiltSize: 2.2, tiltRound: .75, spacing: .05 }),
+  PC('pc-woodless', 'Woodless Graphite', { graphite: 0.92, speckle: 0.55, hardness: .4, maxSize: 40, flowMul: .9, tooth: .58, grainTex: 'g-paper', grainScale: 1.12, grain: .7, tiltSize: 2.4, tiltRound: .7 }),
+  PC('pc-powder', 'Graphite Powder', { graphite: 0.6, speckle: 0.15, shape: null, hardness: 0, maxSize: 260, defaultSize: 45, flowMul: .1, tooth: .5, grain: .45, grainTex: 'g-paper', grainScale: 1.6, angleMode: 'fixed', tiltRound: 0, tiltSize: .5, pressureOpacity: .9, spacing: .06, taper: 0 }),
   PC('pc-stump', 'Blending Stump', { shape: null, hardness: .25, maxSize: 70, defaultSize: 35, wetMix: 1, tooth: 0, grain: 0, angleMode: 'fixed', tiltRound: 0, tiltSize: 1, pressureOpacity: .8, spacing: .05, taper: 0 }),
   PC('pc-tortillon', 'Tortillon', { shape: null, hardness: .45, maxSize: 22, wetMix: 1, tooth: 0, grain: 0, angleMode: 'fixed', tiltRound: 0, tiltSize: .4, pressureOpacity: .85, spacing: .05, taper: .1 }),
   PC('pc-kneaded', 'Kneaded Eraser', { shape: null, lift: 1, hardness: .35, maxSize: 70, defaultSize: 35, flowMul: .35, tooth: .6, grainScale: 0.8, angleMode: 'fixed', tiltRound: 0, tiltSize: .5, pressureOpacity: .9, taper: 0 }),
   PC('pc-precise', 'Precision Eraser', { shape: null, lift: 1, hardness: .95, maxSize: 14, flowMul: 1, tooth: 0, grain: 0, angleMode: 'fixed', tiltRound: 0, tiltSize: 0, pressureOpacity: .2, pressureSize: .2, taper: 0, smoothing: .35 }),
-  PC('pc-charcoal', 'Charcoal Pencil', { hardness: .4, maxSize: 26, flowMul: .95, tooth: .6, grainTex: 'g-charcoal', grainScale: 0.96, grain: .75, tiltRound: .6 }),
+  PC('pc-charcoal', 'Charcoal Pencil', { graphite: 0.98, speckle: 0.6, hardness: .4, maxSize: 26, flowMul: .95, tooth: .6, grainTex: 'g-charcoal', grainScale: 0.96, grain: .75, tiltRound: .6 }),
   PC('cp-wax', 'Colored Pencil Wax', { hardness: .55, maxSize: 20, flowMul: .8, tooth: .78, grainTex: 'g-tooth', grainScale: 0.7, grain: .6 }),
   PC('cp-oil', 'Colored Pencil Oil', { hardness: .7, maxSize: 18, flowMul: .75, tooth: .7, grainTex: 'g-fine', grainScale: 0.96, grain: .45 }),
   PC('cp-layer', 'Colored Pencil Layering', { hardness: .55, maxSize: 22, flowMul: .4, tooth: .85, pressureOpacity: .85 }),
@@ -247,6 +250,9 @@ export class StrokeBuilder {
   add(raw) {
     let pt = raw;
     for (const f of this.filters) pt = f(pt);
+    // Pencils: light pressure smoothing. Pencil hardware reports pressure in small steps; unsmoothed, those steps show
+    // up as tone bands on long shading strokes.
+    if (this.b.tooth > 0) { this.pS = this.pS == null ? pt.p : this.pS + (pt.p - this.pS) * .45; pt = { ...pt, p: this.pS }; }
     this.n = 0;
     if (!this.last) {
       this.last = pt; this.emit(pt, 0);
@@ -294,8 +300,11 @@ export class StrokeBuilder {
     let angle = b.angle;
     if (b.angleMode === 'azimuth') angle = (pt.az ?? 0);
     else if (b.angleMode === 'direction') angle = dir;
+    // Tilted pencil: the lead's flat side touches behind the tip, so the contact patch shifts toward the barrel.
+    let ox = 0, oy = 0;
+    if (b.tooth > 0 && b.tiltRound && tilt > .05 && b.angleMode === 'azimuth') { const k = size0 * .15 * tilt; ox = Math.cos(angle) * k; oy = Math.sin(angle) * k; }
     for (let i = 0; i < b.count; i++) {
-      let x = pt.x, y = pt.y, s = size0, a = alpha, ang = angle;
+      let x = pt.x + ox, y = pt.y + oy, s = size0, a = alpha, ang = angle;
       if (b.scatter) { const rr = r() * b.scatter * this.size * .5, th = r() * Math.PI * 2; x += Math.cos(th) * rr; y += Math.sin(th) * rr; }
       if (b.sizeJitter) s *= 1 - b.sizeJitter * r();
       if (b.opacityJitter) a *= 1 - b.opacityJitter * r();

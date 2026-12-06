@@ -15,23 +15,43 @@ export const VS_DAB = `#version 300 es
 in vec2 a_corner;
 in vec2 i_pos; in float i_size; in float i_alpha; in float i_angle; in float i_round;
 uniform vec2 u_res;
-out vec2 v_local; out float v_alpha; out vec2 v_doc;
+out vec2 v_local; out float v_alpha; out vec2 v_doc; out float v_round; out float v_size;
 void main(){
   float c = cos(i_angle), s = sin(i_angle);
   vec2 l = a_corner * vec2(1., i_round);
   vec2 p = i_pos + mat2(c, s, -s, c) * (l * i_size * .5);
-  v_local = a_corner; v_alpha = i_alpha; v_doc = p;
+  v_local = a_corner; v_alpha = i_alpha; v_doc = p; v_round = i_round; v_size = i_size;
   gl_Position = vec4(p / u_res * 2. - 1., 0., 1.);
 }`;
 
 const FS_DAB = `#version 300 es
 precision highp float;
-in vec2 v_local; in float v_alpha; in vec2 v_doc;
+in vec2 v_local; in float v_alpha; in vec2 v_doc; in float v_round; in float v_size;
 uniform float u_hard; uniform float u_grain; uniform float u_grainScale; uniform float u_seed;
 uniform sampler2D u_shape; uniform float u_useShape; uniform float u_shapeInv;
 uniform sampler2D u_grainTex; uniform float u_useGrainTex; uniform float u_grainInv; uniform vec2 u_grainSize;
 uniform float u_tooth; uniform float u_flowRef;
+uniform int u_proc; uniform float u_speckle; uniform float u_accum; uniform float u_spacing; uniform float u_tiltSoft;
 out vec4 o;
+// Integer hash noise: no texture tiling, no sin() precision artefacts on large canvases.
+uint ih(uvec2 v){ v = v * 1664525u + 1013904223u; v.x += v.y * 1664525u; v.y += v.x * 1664525u; v ^= v >> 16u; v.x += v.y * 1664525u; v.y += v.x * 1664525u; v ^= v >> 16u; return v.x ^ v.y; }
+float hn(vec2 p, uint s){ return float(ih(uvec2(ivec2(floor(p)) + 65536) + uvec2(s, s * 7919u)) & 0xffffffu) / 16777215.; }
+float vn(vec2 p, uint s){ vec2 i = floor(p), f = fract(p), u = f * f * f * (f * (f * 6. - 15.) + 10.);
+  return mix(mix(hn(i, s), hn(i + vec2(1, 0), s), u.x), mix(hn(i + vec2(0, 1), s), hn(i + vec2(1, 1), s), u.x), u.y); }
+// Procedural drawing paper (height 0 = valley … 1 = peak), fixed in document space so strokes build up on the same
+// tooth. Three octaves on rotated lattices plus two crossing fibre directions: irregular and never repeating.
+float paperTooth(vec2 d, float sc, int kind){
+  vec2 p = d / (sc * 2.4);
+  mat2 r1 = mat2(.8, .6, -.6, .8), r2 = mat2(.28, .96, -.96, .28);
+  float t;
+  if (kind == 1) t = vn(p * 1.7, 11u) * .5 + vn(r1 * p * 3.6, 12u) * .32 + vn(r2 * p * 7.5, 13u) * .18;      // smooth bristol
+  else if (kind == 3) t = vn(p * .42, 21u) * .46 + vn(r1 * p * 1.05, 22u) * .32 + vn(r2 * p * 2.7, 23u) * .22; // rough
+  else t = vn(p * .8, 31u) * .5 + vn(r1 * p * 1.9, 32u) * .3 + vn(r2 * p * 4.4, 33u) * .2;                     // cold-press
+  vec2 q = r1 * p;
+  float fib = vn(vec2(q.x * .28, q.y * 2.4), 41u) * .55 + vn(vec2(q.x * 2.4, q.y * .28) + 17., 42u) * .45;
+  t = mix(t, fib, kind == 1 ? .12 : .2);
+  return smoothstep(.24, .76, t);
+}
 float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7)) + u_seed) * 43758.5453); }
 float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
   return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
@@ -43,11 +63,13 @@ void main(){
   } else {
     float d = length(v_local);
     if (d > 1.) discard;
-    float edge = max(1. - u_hard, .02);
+    // tilted pencil: the side of the lead gives a softer edge
+    float edge = min(1., max(1. - u_hard, .02) + u_tiltSoft * (1. - v_round) * .75);
     a = 1. - smoothstep(1. - edge, 1., d);
   }
   float n = -1.;
-  if (u_useGrainTex > .5) {
+  if (u_proc > 0) n = paperTooth(v_doc, u_grainScale, u_proc);
+  else if (u_useGrainTex > .5) {
     n = texture(u_grainTex, v_doc / (u_grainSize * u_grainScale * .25)).r;
     if (u_grainInv > .5) n = 1. - n;
   } else if (u_grain > 0. || u_tooth > 0.) {
@@ -63,7 +85,17 @@ void main(){
       a *= smoothstep(th - .24, th + .2, n) * mix(1., .35 + .65 * n, u_grain);
     } else a *= mix(1., n, u_grain);
   }
+  if (u_speckle > 0.) {
+    // graphite flakes: soft leads crumble into irregular specks and clumps; seeded per stroke, so layered strokes
+    // fill different specks (smooth buildup instead of a repeating stamp)
+    uint sd = uint(u_seed * 131.) + 7u;
+    float fl = hn(v_doc * 1.15, sd), cl = vn(v_doc / 3.2, sd + 3u);
+    a *= mix(1., clamp(.35 + 1.1 * fl * (.55 + .9 * cl), 0., 1.25), u_speckle);
+  }
   a *= v_alpha;
+  // Pressure-true deposit: normalise overlapping dabs so one pass gives the pressure's tone however dense the
+  // spacing (dabs no longer stack to solid black); crossing an area again still darkens it.
+  if (u_accum > 0.) a = 1. - pow(1. - clamp(a, 0., .995), u_accum * max(u_spacing, .5 / max(v_size, 1.)));
   o = vec4(a);
 }`;
 
@@ -81,6 +113,28 @@ void main(){
   }
   if (u_useSel > .5) m *= texture(u_sel, v_uv).a;
   o = vec4(u_color * m, m);
+}`;
+
+// Graphite: stroke onto a layer with a per-grade darkness ceiling. Graphite can't get blacker than its grade
+// allows (a 2H stays silvery grey however much you layer it; 8B goes near-black). Repeated strokes approach the
+// ceiling smoothly, and a lighter grade never lightens darker graphite underneath.
+const FS_GRAPHITE = `#version 300 es
+precision highp float;
+in vec2 v_uv; uniform sampler2D u_mask; uniform sampler2D u_sel; uniform float u_useSel; uniform vec3 u_color; uniform float u_opacity;
+uniform sampler2D u_base; uniform float u_useBase; uniform float u_cap; uniform float u_lock;
+out vec4 o;
+float lum(vec3 c){ return dot(c, vec3(.2126, .7152, .0722)); }
+void main(){
+  vec4 b = u_useBase > .5 ? texture(u_base, v_uv) : vec4(0.);
+  float m = clamp(texture(u_mask, v_uv).r, 0., 1.) * u_opacity;
+  if (u_useSel > .5) m *= texture(u_sel, v_uv).a;
+  vec3 bs = b.a > 0. ? b.rgb / b.a : u_color;
+  float sim = 1. - clamp(length(bs - u_color) * 1.6, 0., 1.);
+  float lc = lum(u_color), lw = lum(b.rgb + (1. - b.a)), dark = lc < .5 ? clamp((1. - lw) / max(1. - lc, .05), 0., 1.) : 0.;
+  float t0 = max(b.a * sim, dark);                               // how far this pixel already is toward the graphite tone
+  float k = m * max(0., u_cap - t0) / max(1. - t0, .02);
+  if (u_lock > .5) { o = vec4(mix(b.rgb, u_color * b.a, k), b.a); return; }
+  o = vec4(u_color, 1.) * k + b * (1. - k);
 }`;
 
 // Layer-over-base compositing with blend modes (premultiplied alpha in & out).
@@ -191,6 +245,7 @@ export class GL {
     this.progs = {
       dab: program(gl, VS_DAB, FS_DAB),
       stroke: program(gl, VS_QUAD, FS_STROKE),
+      graphite: program(gl, VS_QUAD, FS_GRAPHITE),
       comp: program(gl, VS_QUAD, FS_COMPOSITE),
       view: program(gl, VS_VIEW, FS_VIEW),
       clear: program(gl, VS_VIEW, FS_CLEAR),
@@ -293,7 +348,12 @@ export class GL {
     gl.uniform1f(u.u_grainScale, brush.grainScale || 4);
     gl.uniform1f(u.u_seed, seed || 0);
     gl.uniform1f(u.u_tooth, brush.tooth || 0); gl.uniform1f(u.u_flowRef, flowRef || 1);
-    const sh = this.brushTex(brush.shape, false), gr = this.brushTex(brush.grainTex, true);
+    // Pencil engine: procedural paper instead of the tiled grain texture, graphite flakes, pressure-true deposit.
+    const proc = brush.tooth > 0 ? ({ 'g-smooth': 1, 'g-fine': 1, 'g-tooth': 2, 'g-paper': 3, 'g-charcoal': 3 }[brush.grainTex] || 0) : 0;
+    gl.uniform1i(u.u_proc, proc); gl.uniform1f(u.u_speckle, brush.speckle || 0);
+    gl.uniform1f(u.u_accum, brush.tooth > 0 && brush.buildup !== 'max' ? (brush.accum ?? 1.6) : 0); gl.uniform1f(u.u_spacing, brush.spacing || .1);
+    gl.uniform1f(u.u_tiltSoft, brush.tooth > 0 ? (brush.tiltRound || 0) : 0);
+    const sh = this.brushTex(brush.shape, false), gr = proc ? null : this.brushTex(brush.grainTex, true);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, sh ? sh.tex : this.blank); gl.uniform1i(u.u_shape, 0);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, gr ? gr.tex : this.blank); gl.uniform1i(u.u_grainTex, 1);
     gl.activeTexture(gl.TEXTURE0);
@@ -313,7 +373,8 @@ export class GL {
   }
 
   // Apply stroke mask onto target. mode: 'paint' | 'erase'
-  applyStroke(t, mask, rgb, opacity, mode, alphaLock = false, sel = null, dual = null) {
+  applyStroke(t, mask, rgb, opacity, mode, alphaLock = false, sel = null, dual = null, graphite = null) {
+    if (graphite && mode === 'paint' && !dual) return this._graphite(t, mask, rgb, opacity, alphaLock, sel, graphite);
     const gl = this.gl; const { p, u } = this.progs.stroke;
     this.bind(t); gl.useProgram(p); gl.bindVertexArray(this.quadVAO);
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, dual ? dual.tex.tex : this.blank); gl.uniform1i(u.u_mask2, 2);
@@ -329,6 +390,17 @@ export class GL {
     else gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.drawArrays(gl.TRIANGLES, 0, 6);
     gl.disable(gl.BLEND);
+  }
+
+  // graphite = { cap, base } — base is a copy of the target's current pixels (or null = transparent)
+  _graphite(t, mask, rgb, opacity, alphaLock, sel, { cap, base }) {
+    const gl = this.gl; const { p, u } = this.progs.graphite;
+    this.bind(t); gl.useProgram(p); gl.bindVertexArray(this.quadVAO);
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, base ? base.tex : this.blank); gl.uniform1i(u.u_base, 2); gl.uniform1f(u.u_useBase, base ? 1 : 0);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, sel ? sel.tex : this.blank); gl.uniform1i(u.u_sel, 1); gl.uniform1f(u.u_useSel, sel ? 1 : 0);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, mask.tex); gl.uniform1i(u.u_mask, 0);
+    gl.uniform3f(u.u_color, rgb[0], rgb[1], rgb[2]); gl.uniform1f(u.u_opacity, opacity); gl.uniform1f(u.u_cap, cap); gl.uniform1f(u.u_lock, alphaLock ? 1 : 0);
+    gl.disable(gl.BLEND); gl.drawArrays(gl.TRIANGLES, 0, 6);
   }
 
   composite(dst, src, base, opacity, mode = 0, clip = null, lmask = null, tint = null) {

@@ -1,6 +1,6 @@
 // Strova service worker — cache-first app shell so the app works fully offline.
 // Bump VERSION whenever you deploy changed files.
-const VERSION = 'strova-v19';
+const VERSION = 'strova-v20';
 const SHELL = [
   './', './index.html', './styles.css', './app.js', './manifest.json',
   './js/gl.js', './js/engine.js', './js/history.js', './js/brushes.js', './js/input.js',

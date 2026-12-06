@@ -21,8 +21,16 @@ const ICON = {
   stamp: '<path d="M9.5 4.5a2.5 2.5 0 0 1 5 0c0 1.6-1.2 2.4-1.2 4.2V11H18a2 2 0 0 1 2 2v2H4v-2a2 2 0 0 1 2-2h4.7V8.7c0-1.8-1.2-2.6-1.2-4.2Z"/><path d="M5 18.5h14"/>',
   scatter: '<circle cx="6" cy="7" r="2"/><circle cx="16" cy="5" r="1.5"/><circle cx="11" cy="13" r="2.5"/><circle cx="18" cy="15" r="1.8"/><circle cx="6" cy="18" r="1.4"/>',
 };
-export const APP_VERSION = '2.4';
+export const APP_VERSION = '2.5';
 export const RELEASES = [
+  { version: '2.5', date: '2026-12-06', tagline: 'Realistic Pencil Engine Update: graphite that feels like a real pencil.', items: [
+    { tag: 'NEW', icon: 'pencil', title: 'Realistic Pencil Engine Update', desc: 'Graphite pencils are rebuilt from the engine up: light-to-dark pressure, tilt shading, real paper tooth and gradual buildup that never turns into flat digital black.' },
+    { tag: 'NEW', icon: 'sparkle', title: 'True tilt shading', desc: 'Lay Apple Pencil on its side for wide, soft-edged shading that follows the lead, even on a rotated or flipped canvas.' },
+    { tag: 'NEW', icon: 'grid', title: 'Procedural paper & graphite grain', desc: 'Original, non-repeating paper texture with fibres, plus graphite flakes on soft leads. No tiled pattern and no blur.' },
+    { tag: 'IMPROVED', icon: 'brush', title: 'Distinct 4H–8B grades', desc: 'Every lead has its own darkness limit, hardness, grain and pressure feel: H leads stay silvery and crisp, B leads go rich, dark and crumbly. Layering approaches the grade’s tone smoothly, and a lighter lead never lightens darker graphite.' },
+    { tag: 'IMPROVED', icon: 'layers', title: 'Graphite tools tuned', desc: 'Mechanical, clutch, sketching, shading, graphite stick, woodless, powder and charcoal pencils use the new engine. New “Graphite darkness” and “Graphite flakes” sliders in Brush Studio.' },
+    { tag: 'FIXED', icon: 'fix', title: 'Pencil input', desc: 'Feather-light Pencil touches no longer start as dark blobs, pressure is smoothed to remove banding, and tilt direction is correct when the canvas is rotated.' },
+  ] },
   { version: '2.4', date: '2026-12-01', tagline: 'Watercolour that behaves like real paint.', items: [
     { tag: 'NEW', icon: 'water', title: 'Watercolor Studio', desc: 'A new watercolour engine: subtractive pigment mixing (yellow + blue = green, not grey), transparent glazes, controlled bleeding, granulation, edge pooling and blooms.' },
     { tag: 'NEW', icon: 'sparkle', title: 'Wet-on-wet & wet-on-dry', desc: 'Paint into wet paper and colours feather and mingle; wait until it dries for crisp edges. Show wet areas, keep paint wet, or dry it now.' },

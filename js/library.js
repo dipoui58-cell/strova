@@ -25,7 +25,7 @@ const SPEC = [
     ['angleJitter', 'Rotation jitter', 0, 2, .01, fmt.pct], ['sizeJitter', 'Size jitter', 0, 1, .01, fmt.pct],
     ['opacityJitter', 'Opacity jitter', 0, 1, .01, fmt.pct], ['hardness', 'Hardness', 0, 1, .01, fmt.pct],
   ]],
-  ['Grain', [['grain', 'Grain depth', 0, 1, .01, fmt.pct], ['grainScale', 'Grain scale', .5, 20, .1, fmt.x], ['tooth', 'Paper tooth (pressure fills grain)', 0, 1, .01, fmt.pct]]],
+  ['Grain', [['grain', 'Grain depth', 0, 1, .01, fmt.pct], ['grainScale', 'Grain scale', .5, 20, .1, fmt.x], ['tooth', 'Paper tooth (pressure fills grain)', 0, 1, .01, fmt.pct], ['graphite', 'Graphite darkness (lead grade, 0 = off)', 0, 1, .01, fmt.pct], ['speckle', 'Graphite flakes', 0, 1, .01, fmt.pct]]],
   ['Apple Pencil', [
     ['pressureSize', 'Pressure → size', 0, 1, .01, fmt.pct], ['pressureOpacity', 'Pressure → opacity', 0, 1, .01, fmt.pct],
     ['tiltSize', 'Tilt → size', 0, 3, .01, fmt.pct], ['tiltOpacity', 'Tilt → opacity', 0, 1, .01, fmt.pct],

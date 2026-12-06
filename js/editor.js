@@ -184,7 +184,13 @@ export class Editor {
     let snap = null, vpDrag = -1;
     let shapeStart = null, activeTool = null, g0 = null, qsPts = [], qsTimer = 0, qsLast = null, shaped = false;
     const qsClear = () => { clearTimeout(qsTimer); qsTimer = 0; };
-    const doc = (pt) => { const [x, y] = e.screenToDoc(pt.sx, pt.sy); return { x, y, p: pt.p, alt: pt.alt, az: pt.az, t: pt.t }; };
+    // Pencil azimuth is in screen space; bring it into document space so tilt shading follows the lead on a rotated
+    // or flipped canvas.
+    const doc = (pt) => {
+      const [x, y] = e.screenToDoc(pt.sx, pt.sy), v = e.view;
+      let az = pt.az - (v.rot || 0); if (v.flip) az = Math.PI - az;
+      return { x, y, p: pt.p, alt: pt.alt, az, t: pt.t };
+    };
 
     this.input = new Input($('#gl'), {
       fingerMode: () => (this.tool === 'stamp' || this.prefs.fingerTool !== 'none' ? 'draw' : 'none'),

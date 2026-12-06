@@ -334,3 +334,27 @@ Opacity, flow, and Apple Pencil pressure, tilt and curve use the existing contro
   - **Guide:** guided shadow washes. Base wash, then dry, then a clipped Multiply shadow layer with a cool shadow mix and an optional automatic graded wash on the side away from the light. Then soften, lift highlights and check values.
 - **New brushes:** Clear Water, Wet-into-Wet, Graded Wash, Sponge Lift and White Gouache. The Blender (water only) and Lift are stronger. Every watercolour brush has new Bleeding, Load and Body settings.
 - Watercolour brush previews render light colours correctly on the dark preview background.
+
+## Version 2.5: Realistic Pencil Engine Update
+
+Graphite pencils were rebuilt in the engine itself, not just retuned presets:
+
+- **Input fixes:** a pen touch reporting zero pressure now counts as feather-light (it used to fall back to 0.5 and leave dark blobs). Pressure is lightly smoothed for pencils to remove banding. Apple Pencil azimuth is converted into document space, so tilt shading follows the lead on a rotated or flipped canvas.
+- **Procedural paper (gl.js `paperTooth`):** integer-hash value noise in document space. Three octaves on rotated lattices plus crossing fibres replace the tiled 256 px grain texture for pencils, so the texture never repeats. Smooth, cold-press and rough variants.
+- **Pressure-true deposit (`u_accum`):** overlapping dabs inside one stroke are normalised by spacing, so one pass gives the tone of the pressure rather than stacking to solid black. Crossing the same area again still builds up.
+- **Graphite flakes (`speckle`):** seeded per stroke, so layered strokes fill different specks and build up smoothly.
+- **Tilt contact patch:** a tilted lead gives a wider, flatter dab with a softer edge, shifted toward the barrel.
+- **Darkness ceiling (`FS_GRAPHITE`, brush `graphite`):** each grade composites towards its own maximum tone. Approximate ceilings:
+
+  | Grade | Ceiling |
+  |---|---|
+  | 4H | .38 |
+  | 2H | .50 |
+  | HB | .68 |
+  | 2B | .78 |
+  | 4B | .86 |
+  | 6B | .92 |
+  | 8B | .96 |
+
+  Repeated strokes approach the ceiling smoothly, and a lighter grade never lightens darker graphite.
+- **Distinct grades:** hardness, paper tooth, flakes, grain, pressure curve and tilt width now vary from 4H to 8B. The mechanical, clutch, sketch, shading, stick, woodless, powder and charcoal pencils get their own ceilings. Brush Studio has new *Graphite darkness* and *Graphite flakes* sliders.

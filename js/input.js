@@ -45,7 +45,9 @@ export class Input {
     const { alt, az } = tiltToAngles(e);
     let p = e.pressure;
     if (e.pointerType === 'mouse' || (e.pointerType === 'touch')) p = .6;
-    else if (!p) p = .5;
+    // A pen touching with zero reported force is a feather-light touch, not mid pressure (0.5 made dark blobs at
+    // the start of light strokes). Hardware without pressure support reports 0.5 itself, per the spec.
+    else if (!p) p = .02;
     const r = this.rect || this.el.getBoundingClientRect();
     return { sx: e.clientX - r.left, sy: e.clientY - r.top, p, alt, az, t: e.timeStamp };
   }

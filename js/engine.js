@@ -227,6 +227,7 @@ export class Engine {
     if (withStroke && this.stroke && active && !this.stroke.mix) {
       const s = this.stroke;
       if (s.target === 'mask' && l.mask) { g.copy(this.work, l.mask); g.applyStroke(this.work, this.mask, [1, 1, 1], s.opacity, s.mode, false, this.sel, s.dualTex); mask = this.work; }
+      else if (s.brush.graphite > 0 && s.mode === 'paint' && !s.dualTex) { g.applyStroke(this.work, this.mask, s.rgb, s.opacity, s.mode, l.alphaLock, this.sel, null, { cap: s.brush.graphite, base: l.t }); src = this.work; }
       else { g.copy(this.work, l.t); g.applyStroke(this.work, this.mask, s.rgb, s.opacity, s.mode, l.alphaLock, this.sel, s.dualTex); src = this.work; }
     } else if (this.floating && active) {
       g.copy(this.work, l.t); g.draw(this.work, this.floating.tex, this.floating.mat, { blend: true, opacity: this.floating.opacity ?? 1 }); src = this.work;
@@ -381,9 +382,12 @@ export class Engine {
     } else {
     const key = s.target === 'mask' && l.mask ? 'mask' : 't', tex = l[key];
     const rgb = key === 'mask' ? [1, 1, 1] : s.rgb, lock = key === 'mask' ? false : l.alphaLock;
-    if (this.noHistory) { this.g.applyStroke(tex, this.mask, rgb, s.opacity, s.mode, lock, this.sel, s.dualTex); this.dirty(); return; }
+    // Graphite leads composite through their darkness ceiling, reading the layer's current pixels from a copy.
+    const graphite = key === 't' && s.brush.graphite > 0 && s.mode === 'paint' && !s.dualTex ? { cap: s.brush.graphite, base: this.work } : null;
+    if (graphite) this.g.copy(this.work, tex);
+    if (this.noHistory) { this.g.applyStroke(tex, this.mask, rgb, s.opacity, s.mode, lock, this.sel, s.dualTex, graphite); this.dirty(); return; }
     const before = this.g.read(tex, ...rect);
-    this.g.applyStroke(tex, this.mask, rgb, s.opacity, s.mode, lock, this.sel, s.dualTex);
+    this.g.applyStroke(tex, this.mask, rgb, s.opacity, s.mode, lock, this.sel, s.dualTex, graphite);
     const after = this.g.read(tex, ...rect);
     this._pushPixels(l.id, rect, before, after, s.tool, key);
     }
@@ -817,7 +821,7 @@ export class Engine {
       if (count) g.dabs(this._pvm, data, count, brush, 7, b.flow);
       if (b2) { const r = b2.add({ x, y, p, alt: 1.2, az: .8 }); if (r.count) g.dabs(this._pvm2, r.data, r.count, db, 14, 1); }
     }
-    g.applyStroke(this._pv, this._pvm, rgb, opacity, brush.blend === 'add' && dark ? 'add' : 'paint', false, null, b2 ? { tex: this._pvm2, mode: brush.dualMode } : null);
+    g.applyStroke(this._pv, this._pvm, rgb, opacity, brush.blend === 'add' && dark ? 'add' : 'paint', false, null, b2 ? { tex: this._pvm2, mode: brush.dualMode } : null, brush.graphite > 0 && !b2 ? { cap: brush.graphite, base: null } : null);
     canvas.getContext('2d').putImageData(toImageData(g.read(this._pv), w, h), 0, 0);
     this.render(); // composite is untouched — just redraw the screen (no full recomposite)
   }
