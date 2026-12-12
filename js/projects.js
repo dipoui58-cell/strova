@@ -73,7 +73,7 @@ export class Projects {
   async create3d(template = 'empty', name = null, open = true) {
     const all = (await store.listProjects()).filter((p) => p.kind === '3d');
     const id = crypto.randomUUID ? crypto.randomUUID() : String(Date.now());
-    const label = { room: 'Room', living: 'Living room', bedroom: 'Bedroom', office: 'Home office', cafe: 'Café', space: 'Empty space' }[template];
+    const label = { room: 'Room', 'shop-small': 'Clothing shop', 'shop-boutique': 'Fashion boutique', 'shop-showroom': 'Garment showroom', 'shop-minimal': 'Minimal boutique', 'shop-empty': 'Retail room', living: 'Living room', bedroom: 'Bedroom', office: 'Home office', cafe: 'Café', space: 'Empty space' }[template];
     const p = { id, kind: '3d', name: name || `${label || '3D Model'} ${all.length + 1}`, w: 0, h: 0, layers: [], created: Date.now(), updated: Date.now(), template };
     await store.putProject(p);
     if (open) this.app.openProject(id);

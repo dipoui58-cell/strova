@@ -24,8 +24,16 @@ const ICON = {
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   scatter: '<circle cx="6" cy="7" r="2"/><circle cx="16" cy="5" r="1.5"/><circle cx="11" cy="13" r="2.5"/><circle cx="18" cy="15" r="1.8"/><circle cx="6" cy="18" r="1.4"/>',
 };
-export const APP_VERSION = '2.7';
+export const APP_VERSION = '2.8';
 export const RELEASES = [
+  { version: '2.8', date: '2026-12-12', tagline: 'Plan a clothing shop in minutes: Beginner Mode, shop presets and shop templates.', items: [
+    { tag: 'NEW', icon: 'wand', title: 'Beginner Mode', desc: 'The 3D Studio opens in Beginner Mode: only the essential tools, bigger buttons and clear labels. A quick bar adds a rack, counter, mirror, trial room, mannequin or shelf, and changes the floor or wall colour in one tap. Switch it off at the top for every tool.' },
+    { tag: 'NEW', icon: 'stamp', title: '20 clothing-shop presets', desc: 'Wall and double-sided racks, hanging rail, folded-clothes, shoe and bag shelves, display table and platform, cash counter, checkout and reception desks, mannequin, full-length mirror, trial room, storage cabinet, sign board, ceiling and spot lights, bench and plant. All light, low-poly and resizable.' },
+    { tag: 'NEW', icon: 'cube', title: 'Shop templates', desc: 'Start from a small clothing shop, a medium fashion boutique, a large garment showroom, a minimal boutique or an empty retail room, from New Project or the Templates button.' },
+    { tag: 'NEW', icon: 'move3d', title: 'Tap to place, snap to wall', desc: 'Tap an item, then tap the floor where it should go. Racks and shelves turn and sit flat against the nearest wall by themselves. Snap to wall works for anything you select.' },
+    { tag: 'NEW', icon: 'layers', title: 'Selection bar', desc: 'Select anything to see its size in metres, plus Turn 90°, Resize, Duplicate, Snap to wall, To floor, Colour and Delete. Tap the size to type exact dimensions.' },
+    { tag: 'IMPROVED', icon: 'sparkle', title: 'Recent items, Help and Save Project', desc: 'The Add panel remembers what you used last, a Help button explains the basics in 7 steps, and the ⋯ menu has Save Project.' },
+  ] },
   { version: '2.7', date: '2026-12-12', tagline: '3D Studio bug fix & preset update: complete SketchUp imports and 150+ ready-to-use models.', items: [
     { tag: 'FIXED', icon: 'import', title: 'SketchUp walls & objects no longer go missing', desc: 'Walls, floors and anything drawn directly in the model now import, along with every group and component. Lines without faces come in as edges, faces keep a different front and back material, and tags (layers) are kept. Tested with real files of up to 36,000 objects.' },
     { tag: 'NEW', icon: 'shield', title: 'Clear import notes', desc: 'After opening a .skp, Strova lists anything it couldn’t show (hidden faces, text, dimensions, section planes, guides, scenes) instead of dropping it silently. Objects hidden in SketchUp come in hidden, with a “Show hidden objects” button.' },

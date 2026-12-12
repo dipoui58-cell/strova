@@ -3,7 +3,8 @@
 import * as THREE from '../../vendor/three/three.module.js';
 import { RoomEnvironment } from '../../vendor/three/addons/environments/RoomEnvironment.js';
 import { SHAPES, FURNITURE } from './geom.js';
-import { CATALOG, CATEGORIES, ROOMS, presetParts } from './presets.js';
+import { CATALOG, CATEGORIES, ROOMS as ALL_ROOMS, presetParts } from './presets.js';
+const ROOMS = [...ALL_ROOMS.filter((r) => r.shop), ...ALL_ROOMS.filter((r) => !r.shop)];
 import { MaterialStore, LIBRARY, swatchURL, matGroup, MAT_GROUPS } from './materials.js';
 import { store } from '../store.js';
 import { esc } from '../ui.js';
@@ -88,7 +89,8 @@ export function renderLibrary(st, pane) {
       html = (rs.length ? `<h4>Rooms</h4>${rooms(rs)}` : '') + (items.length ? groups(items.map((x) => ({ ...x, sub: `${x.cat} · ${x.sub}` }))) : '') + (ms.length ? materials(ms, false) : '')
         || `<p class="s3-empty">Nothing matches “${esc(ui.q)}”. Try chair, lamp, window, plant, marble…</p>`;
     } else if (ui.cat === 'All') {
-      html = `<h4>Room templates</h4>${rooms(ROOMS)}<p class="s3-tip">Drag any item into the scene: it lands on the floor or on the surface under your finger. Tap to drop it in the middle.</p>`
+      const rec = (st.recent || []).map((sp) => CATALOG.find((x) => x.spec === sp)).filter(Boolean);
+      html = (rec.length ? `<h4>Recent <small>${rec.length}</small></h4><div class="s3-grid">${rec.map(tile).join('')}</div>` : '') + `<h4>Room templates</h4>${rooms(ROOMS)}<p class="s3-tip">Drag any item into the scene: it lands on the floor or on the surface under your finger. ${st.easy ? 'Or tap it, then tap the floor where it should go.' : 'Tap to drop it in the middle.'}</p>`
         + CATEGORIES.filter((c) => c !== 'Materials').map((c) => { const xs = CATALOG.filter((x) => x.cat === c); return `<h3 class="s3-cat">${c} <small>${xs.length}</small></h3>${groups(xs)}`; }).join('') + `<h3 class="s3-cat">Materials <small>${LIBRARY.length}</small></h3>${materials(LIBRARY)}`;
     } else if (ui.cat === 'Rooms') html = `${rooms(ROOMS)}<p class="s3-tip">A template fills an empty scene, or is placed beside what’s already there. Everything in it stays editable.</p>`;
     else if (ui.cat === 'Materials') html = `<p class="s3-tip">Tap a swatch to paint the selection (or pick it for the Paint tool), or drag it onto any part.</p>${materials(LIBRARY)}`;

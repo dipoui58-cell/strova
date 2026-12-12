@@ -15,6 +15,7 @@ import { toast, modal, showMenu, esc, download } from '../ui.js';
 import * as IO from './io.js';
 import { PRESET, presetParts, ROOMS, EXTRA_LABELS } from './presets.js';
 import { renderLibrary } from './library.js';
+import { installEasy } from './easy.js';
 
 const ICON = {
   select: 'M6 3l12 9-6 1 3.5 7-2.5 1-3.5-7L6 18z',
@@ -88,6 +89,7 @@ export class Studio3D {
       if (v) this.viewBtn(v);
       if (ws === 'draw') this.app.showProjects('draw');
     });
+    this.initEasy();
     this.q('.s3-file').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) this.importFile(f); });
     this.onKey = this.onKey.bind(this);
   }
@@ -783,8 +785,10 @@ export class Studio3D {
     if (a === 'undo') return this.undo();
     if (a === 'redo') return this.redo();
     if (a === 'rename') return this.rename();
+    if (a === 'easy') return this.setEasy(!this.easy);
     if (a === 'more') return showMenu(this.q('.s3-menu'), [
       { header: this.project?.name || 'Project' },
+      { label: 'Save Project', action: async () => { await this.save(); this.dirty = false; toast('Project saved'); } },
       { label: 'Rename…', action: () => this.rename() },
       { label: 'Duplicate', action: () => this.duplicateProject() },
       { label: 'Save As…', action: () => this.saveAsProject() },
@@ -902,6 +906,7 @@ export class Studio3D {
         if (ev.type === 'pointercancel') { if (ghost) this.helpers.remove(ghost); this.canvas.style.cursor = ''; this.needs = true; return; } // the panel scrolled instead
         if (mat) { if (lastHit) { this.paintMat = mat; this.paintPart(lastHit.object, mat); this.commit(); } else if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 10) this.chooseMat(mat); this.setTool(this.tool); return; }
         if (ghost) { this.helpers.remove(ghost); if (over && ev.type === 'pointerup') { this.addObject(ghost, ghost.position.clone()); this.hint('Placed. Use Move, Rotate or the Edit tab to adjust it.'); } return; }
+        if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 10 && this.easy) { if (this.armed?.spec === spec) return this.disarm(); return this.arm(spec); }
         if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 10) { const o = this.libObject(spec); if (!o) return; const r = this.canvas.getBoundingClientRect(); const c = this.dropPoint({ clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }, o) || new THREE.Vector3(); this.addObject(o, c); }
       };
       btn.addEventListener('pointermove', move); btn.addEventListener('pointerup', up); btn.addEventListener('pointercancel', up);
@@ -1047,3 +1052,4 @@ function closestOnLine(ray, origin, dir) {
   const w0 = new THREE.Vector3().subVectors(origin, ray.origin), a = dir.dot(dir), b = dir.dot(ray.direction), c = ray.direction.dot(ray.direction), d = dir.dot(w0), e = ray.direction.dot(w0);
   const den = a * c - b * b; if (Math.abs(den) < 1e-9) return 0; return (b * e - c * d) / den;
 }
+installEasy(Studio3D);

@@ -189,11 +189,51 @@ export const PRESETS = [
   { id: 'lantern', name: 'Floor lantern', cat: 'Lighting', sub: 'Lamps', p: { w: .3, h: .6, d: .3 }, make: ({ w, h, d }) => [P(merge(...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => bx(.02, h - .05, .02, a * (w / 2 - .01), 0, b * (d / 2 - .01))), bx(w, .03, d), bx(w, .03, d, 0, h - .08, 0), cone(w * .55, .08, 0, h - .08, 0, 4).rotateY(PI / 4), tor(.04, .006, 0, h + .02, 0, false)), 'c-black', 'Frame'), P(bx(w - .03, h - .13, d - .03, 0, .03, 0), 'm-glass', 'Glass'), P(cy(.035, .035, .12, 0, .03, 0, 16), 'e-flame', 'Candle')] },
 ];
 
+
+// ---------------------------------------------------------------- clothing shop kit (low-poly, editable)
+const CLOTH = ['c-navy', 'c-terracotta', 'c-sand', 'c-sage', 'c-charcoal', 'c-pink'];
+// garments hanging from a rod along x (x0..x1), rod at height y, depth z; returns parts grouped in three colours
+function garments(x0, x1, y, z, len = .75, dep = .42, seed = 1) {
+  const n = Math.max(1, Math.floor((x1 - x0) / .07)), r = mulberry(seed), g = [[], [], []];
+  for (let i = 0; i < n; i++) { const l = len * (.75 + r() * .3); g[i % 3].push(bx(.035, l, dep, x0 + ((x1 - x0) * (i + .5)) / n, y - l - .04, z)); }
+  return g.map((gs, i) => gs.length && P(merge(...gs), CLOTH[(i + seed) % CLOTH.length], `Clothes ${i + 1}`)).filter(Boolean);
+}
+// folded-clothes stacks on a shelf: count across x (x0..x1) at height y
+function stacks(x0, x1, y, z, h = .16, d = .3, seed = 2) {
+  const n = Math.max(1, Math.floor((x1 - x0) / .36)), g = [[], [], []], w = Math.min(.32, (x1 - x0) / n - .04);
+  for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) g[(i + k) % 3].push(bx(w, h / 3 - .004, d, x0 + ((x1 - x0) * (i + .5)) / n, y + (k * h) / 3, z));
+  return g.map((gs, i) => gs.length && P(merge(...gs), CLOTH[(i + seed) % CLOTH.length], `Folded clothes ${i + 1}`)).filter(Boolean);
+}
+const shelfBox = (w, h, d, n, mat = 't-oak', back = true) => P(merge(bx(.03, h, d, -w / 2 + .015, 0, 0), bx(.03, h, d, w / 2 - .015, 0, 0), ...(back ? [bx(w, h, .015, 0, 0, -d / 2 + .008)] : []), ...range(n).map((i) => bx(w, .025, d, 0, .05 + (i * (h - .08)) / (n - 1), 0))), mat, 'Shelves');
+const SHOP = [
+  { id: 'shop-wall-rack', name: 'Wall clothes rack', p: { w: 1.5, h: 2, d: .45 }, make: ({ w, h, d }) => [P(bx(w, h, .03, 0, 0, -d / 2 + .015), 't-oak', 'Back panel'), P(merge(bx(.04, h, .04, -w / 2 + .02, 0, -d / 2 + .05), bx(.04, h, .04, w / 2 - .02, 0, -d / 2 + .05), rodX(w - .04, .014, 0, h - .3, 0), bx(w - .04, .03, .2, 0, h - .2, -d / 2 + .13)), 'm-blacksteel', 'Rail & shelf'), ...garments(-w / 2 + .08, w / 2 - .08, h - .3, 0, .8, d * .9, 1)] },
+  { id: 'shop-double-rack', name: 'Double-sided rack', p: { w: 1.5, h: 1.6, d: .7 }, make: ({ w, h, d }) => [P(merge(bx(.04, h, .04, -w / 2 + .02, 0, 0), bx(.04, h, .04, w / 2 - .02, 0, 0), bx(.05, .03, d, -w / 2 + .02, 0, 0), bx(.05, .03, d, w / 2 - .02, 0, 0), rodX(w, .014, 0, h, -d * .22), rodX(w, .014, 0, h, d * .22), bx(.04, .03, d * .5, -w / 2 + .02, h - .03, 0), bx(.04, .03, d * .5, w / 2 - .02, h - .03, 0)), 'm-chrome', 'Frame'), ...garments(-w / 2 + .08, w / 2 - .08, h, -d * .22, .8, .36, 2), ...garments(-w / 2 + .08, w / 2 - .08, h, d * .22, .8, .36, 4)] },
+  { id: 'shop-rail', name: 'Hanging rail', p: { w: 1.2, h: 1.55, d: .5 }, make: ({ w, h, d }) => [P(merge(cy(.015, .015, h, -w / 2 + .03, 0, 0, 10), cy(.015, .015, h, w / 2 - .03, 0, 0, 10), rodX(w, .015, 0, h, 0), rodX(w, .012, 0, .1, 0), bx(.04, .03, d, -w / 2 + .03, .03, 0), bx(.04, .03, d, w / 2 - .03, .03, 0)), 'm-brass', 'Rail'), ...garments(-w / 2 + .1, w * .2, h, 0, .9, .4, 3)] },
+  { id: 'shop-fold-shelf', name: 'Folded clothes shelf', p: { w: 1.2, h: 2, d: .45 }, make: ({ w, h, d }) => [shelfBox(w, h, d, 5, 't-ash'), ...range(4).flatMap((i) => stacks(-w / 2 + .05, w / 2 - .05, .075 + (i * (h - .08)) / 4, .02, .16, d * .7, i))] },
+  { id: 'shop-display-table', name: 'Display table', p: { w: 1.4, h: .8, d: .8 }, make: ({ w, h, d }) => [P(merge(bx(w, .05, d, 0, h - .05, 0), bx(w - .1, .03, d - .1, 0, .15, 0)), 't-walnut', 'Table'), P(legs4(w, d, h - .05, .025, .05, 'box'), 'm-blacksteel', 'Legs'), ...stacks(-w / 2 + .1, w / 2 - .1, h, -d * .2, .2, .28, 1), ...stacks(-w / 2 + .1, w / 2 - .1, h, d * .2, .14, .28, 4)] },
+  { id: 'shop-cash-counter', name: 'Cash counter', p: { w: 1.6, h: 1.05, d: .6 }, make: ({ w, h, d }) => [P(bx(w, h - .05, d - .05, 0, 0, .025), 'c-white', 'Body'), P(merge(bx(w + .04, .05, d + .04, 0, h - .05, 0), bx(w, .08, .02, 0, h * .55, d / 2 + .01)), 't-oak', 'Top & strip'), P(merge(tilt(bx(.32, .22, .02), 'x', -.35, -w * .25, h, -d * .1), bx(.08, .1, .08, -w * .25, h, -d * .05), bx(.3, .1, .25, w * .2, h, 0)), 'c-charcoal', 'Till & card reader')] },
+  { id: 'shop-checkout', name: 'Checkout desk', p: { w: 2, h: 1.05, d: 1.2 }, make: ({ w, h, d }) => [P(merge(bx(w, h - .05, .55, 0, 0, d / 2 - .275), bx(.55, h - .05, d - .55, -w / 2 + .275, 0, -.275)), 'c-charcoal', 'Body'), P(merge(bx(w + .04, .05, .6, 0, h - .05, d / 2 - .3), bx(.6, .05, d - .6, -w / 2 + .3, h - .05, -.3)), 't-marble', 'Worktop'), P(merge(tilt(bx(.32, .22, .02), 'x', -.35, w * .1, h, d / 2 - .35), bx(.45, .02, .35, -w / 2 + .3, h, -d * .2)), 'c-black', 'Till & bag shelf')] },
+  { id: 'shop-mannequin', name: 'Mannequin', p: { w: .45, h: 1.8, d: .3 }, make: ({ w, h }) => { const k = h / 1.8; return [P(merge(cy(w * .45, w * .45, .025, 0, 0, 0, 24), cy(.012, .012, .8 * k, 0, .02, 0, 8)), 'm-chrome', 'Stand'), P(merge(lathe([[0, 0], [.13, 0], [.15, .25], [.12, .45], [.17, .62], [.05, .72], [0, .72]], 16).scale(w / .45, k, .65).translate(0, .8 * k, 0), sp(.09 * k, 0, 1.68 * k, 0), cy(.035, .04, .12 * k, 0, 1.5 * k, 0, 10)), 'c-white', 'Body'), P(lathe([[.24, 0], [.15, .45], [.13, .55], [0, .56]], 16).scale(w / .45, k, .7).translate(0, .62 * k, 0), CLOTH[0], 'Dress')]; } },
+  { id: 'shop-mirror', name: 'Full-length mirror', p: { w: .6, h: 1.9, d: .4 }, make: ({ w, h, d }) => [P(merge(bx(w, .04, .04, 0, .1, 0), bx(w, .04, .04, 0, h - .04, 0), bx(.04, h - .1, .04, -w / 2 + .02, .1, 0), bx(.04, h - .1, .04, w / 2 - .02, .1, 0), bx(.05, .04, d, -w / 2 + .02, 0, 0), bx(.05, .04, d, w / 2 - .02, 0, 0), bx(.03, .1, .03, -w / 2 + .02, .04, 0), bx(.03, .1, .03, w / 2 - .02, .04, 0)), 'm-brass', 'Frame'), P(bx(w - .08, h - .18, .01, 0, .14, 0), 'm-mirror', 'Mirror')] },
+  { id: 'shop-trial-room', name: 'Trial room', p: { w: 1.2, h: 2.2, d: 1.2 }, make: ({ w, h, d }) => { const n = Math.max(6, Math.round(w / .1)); return [P(merge(bx(w, h, .05, 0, 0, -d / 2 + .025), bx(.05, h, d, -w / 2 + .025, 0, 0), bx(.05, h, d, w / 2 - .025, 0, 0)), 'c-cream', 'Walls'), P(rodX(w, .015, 0, h - .08, d / 2 - .04), 'm-blacksteel', 'Rod'), P(merge(...range(n).map((i) => cy(.045, .045, h - .15, -w / 2 + .06 + (i * (w - .12)) / (n - 1), .03, d / 2 - .04, 8).scale(1, 1, .6))), 't-velvet', 'Curtain'), P(merge(bx(.4, .02, .3, 0, .45, -d / 2 + .2), legs4(.36, .26, .45, .012, .02)), 't-oak', 'Stool'), P(bx(.45, 1.2, .01, 0, .5, -d / 2 + .055), 'm-mirror', 'Mirror'), P(merge(tilt(cy(.006, .006, .1), 'x', 1.2, w / 2 - .06, 1.6, -d * .2), tilt(cy(.006, .006, .1), 'x', 1.2, -w / 2 + .06, 1.6, -d * .2)).rotateY(0), 'm-brass', 'Hooks')]; } },
+  { id: 'shop-shoe-shelf', name: 'Shoe display shelf', p: { w: 1.2, h: 1.8, d: .35 }, make: ({ w, h, d }) => { const lv = 5, sh = []; for (let i = 0; i < lv; i++) { const y = .05 + (i * (h - .08)) / (lv - 1) + .025; if (i === lv - 1) break; const n = Math.max(1, Math.floor(w / .3)); for (let j = 0; j < n; j++) { const x = -w / 2 + .06 + ((w - .12) * (j + .5)) / n; sh.push(tilt(rb(.09, .08, .26, .03), 'y', .15, x - .05, y, 0), tilt(rb(.09, .08, .26, .03), 'y', .15, x + .05, y, 0)); } } return [shelfBox(w, h, d, lv, 'c-white'), P(merge(...sh.filter((_, i) => i % 4 < 2)), 'c-charcoal', 'Shoes'), P(merge(...sh.filter((_, i) => i % 4 >= 2)), 'c-terracotta', 'Shoes 2')]; } },
+  { id: 'shop-bag-shelf', name: 'Bag display shelf', p: { w: 1.2, h: 1.8, d: .4 }, make: ({ w, h, d }) => { const lv = 4, bags = [[], []]; const n = Math.max(1, Math.floor(w / .4)); for (let i = 0; i < lv - 1; i++) { const y = .05 + (i * (h - .08)) / (lv - 1) + .025; for (let j = 0; j < n; j++) { const x = -w / 2 + .06 + ((w - .12) * (j + .5)) / n; bags[(i + j) % 2].push(rb(.28, .22, .12, .03, x, y, 0), tor(.07, .008, x, y + .22, 0, false, PI)); } } return [shelfBox(w, h, d, lv, 't-walnut'), P(merge(...bags[0]), 'c-leather', 'Bags'), P(merge(...bags[1]), 'c-black', 'Bags 2')]; } },
+  { id: 'shop-platform', name: 'Display platform', p: { w: 2, h: .3, d: 1.2 }, make: ({ w, h, d }) => [P(rb(w, h, d, .03), 'c-white', 'Platform'), P(bx(w - .1, .01, d - .1, 0, h, 0), 't-oak', 'Top')] },
+  { id: 'shop-storage', name: 'Storage cabinet', p: { w: 1, h: 2, d: .6 }, make: ({ w, h, d }) => [P(bx(w, h, d), 'c-grey', 'Body'), P(merge(bx(w / 2 - .015, h - .03, .015, -w / 4, .015, d / 2 + .007), bx(w / 2 - .015, h - .03, .015, w / 4, .015, d / 2 + .007)), 'c-white', 'Doors'), P(merge(bx(.015, .3, .025, -.04, h * .45, d / 2 + .02), bx(.015, .3, .025, .04, h * .45, d / 2 + .02)), 'm-chrome', 'Handles')] },
+  { id: 'shop-sign', name: 'Sign board', p: { w: 1.6, h: .5, d: .06, e: 2.3 }, make: ({ w, h, d, e }) => [P(rb(w, h, d, .02, 0, e, 0), 'c-black', 'Board'), P(merge(bx(w * .7, h * .16, .01, 0, e + h * .55, d / 2), bx(w * .45, h * .1, .01, 0, e + h * .25, d / 2)), 'c-lime', 'Lettering'), P(merge(cy(.004, .004, 3, -w * .4, e + h, 0, 6), cy(.004, .004, 3, w * .4, e + h, 0, 6)), 'm-chrome', 'Cables')] },
+  { id: 'shop-panel-light', name: 'Ceiling panel light', p: { w: .6, h: .04, d: .6, c: 3 }, make: ({ w, h, d, c }) => [P(bx(w, h, d, 0, c - h, 0), 'c-white', 'Frame'), P(bx(w - .04, .004, d - .04, 0, c - h - .003, 0), 'e-glass-glow', 'Panel')] },
+  { id: 'shop-spot', name: 'Spot light', p: { w: .12, h: .25, d: .12, c: 3 }, make: ({ w, h, c }) => [P(merge(cy(.04, .04, .02, 0, c - .02, 0, 16), cy(.008, .008, h * .4, 0, c - h * .4, 0, 6), tilt(cy(w / 2, w / 2 * .8, h * .55, 0, 0, 0, 16), 'x', .5, 0, c - h, .03)), 'c-black', 'Spot'), P(tilt(cy(w / 2 - .01, w / 2 - .01, .005, 0, -.005, 0, 16), 'x', .5, 0, c - h, .03), 'e-bulb', 'Lens')] },
+  { id: 'shop-bench', name: 'Shop bench', p: { w: 1.2, h: .45, d: .4 }, make: ({ w, h, d }) => [P(rb(w, .12, d, .04, 0, h - .12, 0), 't-velvet', 'Cushion'), P(merge(bx(.04, h - .12, d - .04, -w / 2 + .08, 0, 0), bx(.04, h - .12, d - .04, w / 2 - .08, 0, 0), bx(w - .16, .03, .04, 0, .15, 0)), 'm-brass', 'Frame')] },
+  { id: 'shop-reception', name: 'Reception counter', p: { w: 2.2, h: 1.1, d: .7 }, make: ({ w, h, d }) => [P(merge(bx(w, h - .05, .08, 0, 0, d / 2 - .04), bx(w, .75, d - .1, 0, 0, -.05)), 't-oak', 'Body'), P(merge(bx(w + .04, .04, .35, 0, h - .04, d / 2 - .15), bx(w, .04, d, 0, .75, 0)), 'c-white', 'Tops'), P(bx(w - .1, .04, .01, 0, h * .3, d / 2 + .005), 'e-bulb', 'Light strip')] },
+  { id: 'shop-plant', name: 'Decorative plant', p: { w: .55, h: 1.5, d: .55 }, make: ({ w, h }) => [P(cy(w * .38, w * .3, .5, 0, 0, 0, 20), 'c-white', 'Planter'), P(cy(.02, .025, h * .45, 0, .45, 0, 8), 't-walnut', 'Stem'), P(leaves(71, 22, 0, h * .72, 0, w * 1.2, .07, .13, .6), 'c-leaf', 'Leaves')] },
+].map((x) => ({ ...x, cat: 'Shop', sub: x.id.match(/rack|rail|fold|shoe|bag|storage/) ? 'Racks & shelves' : x.id.match(/counter|checkout|reception/) ? 'Counters' : x.id.match(/light|spot|sign/) ? 'Lights & signs' : 'Display & fitting' }));
+PRESETS.unshift(...SHOP);
+
 // Legacy furniture (from 2.6) keeps working: shown in the matching categories, resized by scaling.
 const LEGACY_CAT = { Living: ['Furniture', 'Living'], Dining: ['Furniture', 'Tables'], Bedroom: ['Furniture', 'Beds'], Office: ['Furniture', 'Office'], Kitchen: ['Furniture', 'Kitchen'], Bathroom: ['Furniture', 'Bathroom'], Lighting: ['Lighting', 'Lamps'], Decor: ['Decoration', 'Accessories'], Building: ['Architecture', 'Doors'], Outdoor: ['Plants', 'Garden'] };
 const LEGACY_FIX = { plant: ['Plants', 'Indoor'], tree: ['Plants', 'Trees'], bench: ['Furniture', 'Seating'], person: ['Architecture', 'Scale'], rug: ['Decoration', 'Rugs'], frame: ['Decoration', 'Wall art'], window: ['Architecture', 'Windows'], pendant: ['Lighting', 'Pendants'] };
 
-export const CATEGORIES = ['Furniture', 'Architecture', 'Decoration', 'Plants', 'Lighting', 'Materials', 'Shapes'];
+export const CATEGORIES = ['Shop', 'Furniture', 'Architecture', 'Decoration', 'Plants', 'Lighting', 'Materials', 'Shapes'];
 const SHAPE_SUB = { box: 'Solids', rbox: 'Solids', cylinder: 'Solids', cone: 'Solids', sphere: 'Solids', pyramid: 'Solids', wedge: 'Solids', torus: 'Solids', tube: 'Solids', arch: 'Building', stairs: 'Building', wall: 'Building', floor: 'Building', rect: 'Flat', circle: 'Flat' };
 
 // One flat list of everything you can place: { spec, name, cat, sub, search }
@@ -216,6 +256,13 @@ function shell(place, W, D, H = 2.7, { floor = 't-parquet', wall = 't-plaster', 
   // the right wall is turned -90°, so its local +x runs along +z
   place(door ? 'pre:wall-door' : 'shape:wall', W / 2 + .075, 0, -PI / 2, door ? { w: D, h: H, d: .15, ow: .9, oh: 2.1, ox: doorZ } : { w: D, h: H, d: .15 }, wall, 'Right wall');
 }
+// put an item flat against a wall of a shell (inner faces at x = ±W/2, z = -D/2); t runs along the wall
+function onWall(place, spec, W, D, side, t, depth, params = null) {
+  if (side === 'back') place(spec, t, -D / 2 + depth / 2 + .01, 0, params);
+  else if (side === 'left') place(spec, -W / 2 + depth / 2 + .01, t, PI / 2, params);
+  else place(spec, W / 2 - depth / 2 - .01, t, -PI / 2, params);
+}
+function lights(place, W, D, H) { for (let x = -W / 2 + 1.5; x < W / 2 - .5; x += 2.5) for (let z = -D / 2 + 1.2; z < D / 2 - .4; z += 2.2) place('pre:shop-panel-light', x, z, 0, { w: .6, h: .04, d: .6, c: H }); }
 export const ROOMS = [
   { id: 'living', name: 'Living room', desc: 'Sofa, TV wall, rug, plants', build(place) {
     shell(place, 6, 5, 2.7, { doorZ: 1.5 });
@@ -244,5 +291,43 @@ export const ROOMS = [
     for (let i = 0; i < 3; i++) place('pre:pendant-globe', -2.9 + i * 1.1, -2.2, 0, { w: .3, h: .9, d: .3, c: 3 });
     place('pre:planter-box', -3.75, -.4, PI / 2, { w: 1.2, h: .5, d: .35 }); place('pre:palm', 3.4, 2.3, 0, { w: 1.6, h: 2.6, d: 1.6 }); place('pre:frame-land', -3.98, 1.2, PI / 2, { w: 1.2, h: .8, d: .03, e: 1.4 });
   } },
+  { id: 'shop-small', shop: true, name: 'Small clothing shop', desc: 'Wall racks, counter, trial room, mirror', build(place) {
+    const W = 6, D = 5; shell(place, W, D, 3, { floor: 't-concrete-p', wall: 'c-white', window: false, door: false });
+    for (const x of [-2, -.4]) onWall(place, 'pre:shop-wall-rack', W, D, 'back', x, .45);
+    onWall(place, 'pre:shop-fold-shelf', W, D, 'left', -1.3, .45); onWall(place, 'pre:shop-wall-rack', W, D, 'left', .3, .45);
+    place('pre:shop-trial-room', 2.35, -1.85, 0); place('pre:shop-mirror', 1.4, -2.2, 0);
+    place('pre:shop-display-table', -.5, .3, 0); place('pre:shop-cash-counter', 2, .2, -PI / 2); place('pre:shop-mannequin', -1.6, 1.9, 0); place('pre:shop-mannequin', -.9, 2, 0);
+    place('pre:shop-plant', -2.6, 2.1, 0); lights(place, W, D, 3);
+  } },
+  { id: 'shop-boutique', shop: true, name: 'Medium fashion boutique', desc: 'Racks on three sides, shoes & bags, two trial rooms', build(place) {
+    const W = 9, D = 7; shell(place, W, D, 3, { floor: 't-herring', wall: 'c-cream', window: false, door: false });
+    for (const x of [-3.3, -1.7, -.1, 1.5]) onWall(place, 'pre:shop-wall-rack', W, D, 'back', x, .45);
+    onWall(place, 'pre:shop-sign', W, D, 'back', 0, .06, { w: 1.6, h: .5, d: .06, e: 2.2 });
+    onWall(place, 'pre:shop-shoe-shelf', W, D, 'left', -2.2, .35); onWall(place, 'pre:shop-bag-shelf', W, D, 'left', -.8, .4); onWall(place, 'pre:shop-fold-shelf', W, D, 'left', .6, .45);
+    place('pre:shop-trial-room', 3.85, -2.85, -PI / 2); place('pre:shop-trial-room', 3.85, -1.6, -PI / 2); place('pre:shop-mirror', 2.9, -.4, -PI / 2);
+    place('pre:shop-double-rack', -1.2, -.8, 0); place('pre:shop-double-rack', 1.2, -.8, 0); place('pre:shop-display-table', 0, 1, 0); place('pre:shop-bench', 2.6, .8, -PI / 2);
+    place('pre:shop-platform', -2.8, 2.6, 0); place('pre:shop-mannequin', -3.3, 2.6, 0, null, null, null, .3); place('pre:shop-mannequin', -2.3, 2.6, 0, null, null, null, .3);
+    place('pre:shop-checkout', 3, 2.5, PI); place('pre:shop-plant', -4.1, 3.1, 0); lights(place, W, D, 3);
+  } },
+  { id: 'shop-showroom', shop: true, name: 'Large garment showroom', desc: 'Rows of racks, platforms, checkout, four trial rooms', build(place) {
+    const W = 14, D = 10; shell(place, W, D, 3.4, { floor: 't-concrete-p', wall: 'c-white', window: false, door: false });
+    for (let x = -6; x <= 4.41; x += 1.6) onWall(place, 'pre:shop-wall-rack', W, D, 'back', x, .45);
+    for (let z = -4.1; z <= 3.66; z += 1.55) onWall(place, z > 1 ? 'pre:shop-fold-shelf' : 'pre:shop-wall-rack', W, D, 'left', z, .45);
+    for (const x of [-4, -1.5, 1]) for (const z of [-2.4, -.4]) place('pre:shop-double-rack', x, z, 0);
+    for (const x of [-4, -1.5, 1]) place('pre:shop-display-table', x, 1.6, 0);
+    for (let i = 0; i < 4; i++) place('pre:shop-trial-room', 6.35, -4.35 + i * 1.25, -PI / 2);
+    place('pre:shop-mirror', 5.3, .8, -PI / 2); place('pre:shop-bench', 4.2, -.6, 0);
+    place('pre:shop-platform', -4.5, 4, 0, { w: 3, h: .3, d: 1.4 }); for (const x of [-5.5, -4.5, -3.5]) place('pre:shop-mannequin', x, 4, 0, null, null, null, .3);
+    place('pre:shop-reception', 3.6, 3.6, PI); place('pre:shop-storage', 6.69, 1.4, -PI / 2); place('pre:shop-storage', 6.69, 2.4, -PI / 2);
+    for (const x of [-6.4, 6.4]) place('pre:shop-plant', x, 4.4, 0); lights(place, W, D, 3.4);
+  } },
+  { id: 'shop-minimal', shop: true, name: 'Minimal boutique', desc: 'A few curated rails, a plinth and a bench', build(place) {
+    const W = 7, D = 5; shell(place, W, D, 3, { floor: 't-terrazzo', wall: 'c-white', window: false, door: false });
+    place('pre:shop-rail', -2, -1.9, 0); place('pre:shop-rail', 0, -1.9, 0); place('pre:shop-rail', 2, -1.9, 0);
+    place('pre:shop-platform', -1.8, .6, 0, { w: 1.6, h: .25, d: 1 }); place('pre:shop-mannequin', -1.8, .6, 0, null, null, null, .25);
+    place('pre:shop-bench', 1, .6, 0); place('pre:shop-mirror', 3.1, -.6, -PI / 2); place('pre:shop-cash-counter', 2.3, 1.9, PI, { w: 1.2, h: 1.05, d: .55 }); place('pre:shop-plant', -3.1, 2, 0);
+    for (const x of [-2, 0, 2]) place('pre:shop-spot', x, -1, 0);
+  } },
+  { id: 'shop-empty', shop: true, name: 'Empty retail room', desc: 'Floor, walls, door and ceiling lights', build(place) { shell(place, 8, 6, 3, { floor: 't-concrete-p', wall: 'c-white', window: false, door: false }); lights(place, 8, 6, 3); } },
   { id: 'space', name: 'Empty space', desc: 'Walls, door & window, ready to furnish', build(place) { shell(place, 6, 5, 2.7, { floor: 't-concrete', wall: 'c-white' }); } },
 ];

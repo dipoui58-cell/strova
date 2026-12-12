@@ -466,3 +466,14 @@ Faces SketchUp can't store, such as zero-area slivers, are skipped and counted i
   - Room templates: living room, bedroom, home office, café and empty space.
   - All models are original and built in code. No downloaded assets.
 - **Performance:** in very large scenes, small parts are skipped while the camera moves. Saves keep only the textures in use.
+
+## Version 2.8: Beginner Mode & clothing-shop planning
+
+- **Beginner Mode (`js/s3d/easy.js`)** is on by default and can be switched at the top of the 3D Studio.
+  - It shows only Select, Move, Rotate, Measure and Paint, with larger buttons. The Scene tab and extra views are hidden.
+  - A quick bar holds Templates, Add Rack/Counter/Mirror/Trial Room/Mannequin/Shelf, Change Floor, Wall Colour and Help.
+- **Tap to place:** tap a library item or quick action, then tap the floor. Wall items (racks, shelves, counters, trial rooms…) turn and snap flat against the nearest wall within reach.
+- **Selection bar:** live size (W × D × H in metres; tap it to type exact sizes), turn ±90°, Resize handles, Duplicate, Snap to wall, To floor, Colour and Delete.
+- **Shop presets:** 20 low-poly parametric presets in a new **Shop** category (about 35k triangles for all 20).
+- **Shop templates:** small clothing shop, medium fashion boutique, large garment showroom, minimal boutique and empty retail room. They are available in New Project and in Templates.
+- **Also:** Recent items in the Add panel, Save Project in the ⋯ menu, and a 7-step Help sheet.
