@@ -32163,3 +32163,5 @@ export {
   toSTLBinary,
   toTypeScriptCode
 };
+// Strova: internal entry points, re-exported so one parse can give both the scene and the import warnings.
+export { parseToRaw as _parseToRaw, buildInstancedSceneFromParsed as _buildInstancedSceneFromParsed };

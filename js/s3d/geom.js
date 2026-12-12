@@ -16,6 +16,20 @@ export function soup(g) {
   return s;
 }
 
+// A non-indexed copy of g without the triangles in `drop` (e.g. the back sides of imported SketchUp faces); `tri`, a
+// triangle index in g, is returned remapped (-1 when it was dropped).
+export function withoutTris(g, drop, tri = -1) {
+  const s = soup(g.index ? g.clone() : g.clone()), n = s.attributes.position.count / 3, keep = [];
+  let nt = -1; for (let t = 0; t < n; t++) if (!drop.has(t)) { if (t === tri) nt = keep.length; keep.push(t); }
+  const out = new THREE.BufferGeometry();
+  for (const [k, a] of Object.entries(s.attributes)) {
+    const w = a.itemSize * 3, arr = new a.array.constructor(keep.length * w);
+    keep.forEach((t, i) => arr.set(a.array.subarray(t * w, t * w + w), i * w));
+    out.setAttribute(k, new THREE.BufferAttribute(arr, a.itemSize));
+  }
+  s.dispose(); return { g: out, tri: nt };
+}
+
 // Planar box projection in metres: each triangle is mapped on the plane its normal faces most.
 export function boxUV(g, scale = [1, 1, 1]) {
   const p = g.attributes.position.array, n = p.length / 3, uv = new Float32Array(n * 2), a = new V(), b = new V(), c = new V(), f = new V();
@@ -203,9 +217,24 @@ export function pushPull(g, tri, dist) {
 
 // ---------- faces for SketchUp export ----------
 // Merges coplanar connected triangles into polygons (outer loop + holes). Works on indexed or soup geometry.
-export function extractFaces(g) {
+// skip: Set of triangle indices to leave out (back sides of imported SketchUp faces; their material goes on the front face)
+export function extractFaces(g, skip = null) {
+  // Small parts (sub-millimetre buttons, studs, text…) are extracted at unit size, so the fixed 0.1 mm vertex welding
+  // and the degenerate-triangle test don't erase them, then scaled back.
+  if (!g.boundingBox) g.computeBoundingBox();
+  const span0 = g.boundingBox.getSize(new V()).length();
+  if (span0 > 1e-12 && span0 < 1) {
+    const K = 1 / span0, c = g.clone().scale(K, K, K), faces = extractFacesAt(c, skip); c.dispose();
+    const un = (q) => [q[0] / K, q[1] / K, q[2] / K];
+    return faces.map((f) => ({ ...f, outer: f.outer.map(un), holes: f.holes.map((h) => h.map(un)), tri0: f.tri0.map(un), uvTri: f.uvTri && f.uvTri.map(([q, uv]) => [un(q), uv]),
+      triangles: () => f.triangles().map((t) => ({ pts: t.pts.map(un), uv: t.uv && t.uv.map(([q, uv]) => [un(q), uv]) })) }));
+  }
+  return extractFacesAt(g, skip);
+}
+function extractFacesAt(g, skip) {
   const s = g.index ? g.toNonIndexed() : g, p = s.attributes.position.array, nA = s.attributes.normal?.array, uvA = s.attributes.uv?.array;
   const n = p.length / 9, adj = edgeMap(p), done = new Uint8Array(n), faces = [], fn = new V();
+  if (skip) for (const t of skip) if (t < n) done[t] = 1;
   // SketchUp only accepts faces flat to ~1e-6 of their size: merge triangles with a tolerance scaled to this mesh
   s.computeBoundingBox(); const span = s.boundingBox.getSize(new V()).length(), tol = Math.min(2e-4, Math.max(1e-9, span * 2e-7));
   for (let t = 0; t < n; t++) {
@@ -219,10 +248,10 @@ export function extractFaces(g) {
     // fallback when the writer still rejects the merged polygon: its triangles (always planar), with their UVs
     const triangles = () => R.tris.map((u) => ({ pts: [pt(u * 3), pt(u * 3 + 1), pt(u * 3 + 2)], uv: uvA ? [0, 1, 2].map((k) => [pt(u * 3 + k), [uvA[(u * 3 + k) * 2], uvA[(u * 3 + k) * 2 + 1]]]) : null }));
     const loops = chain(R.boundary, pt);
-    if (!loops) { for (const u of R.tris) faces.push({ outer: [pt(u * 3), pt(u * 3 + 1), pt(u * 3 + 2)], holes: [], normal: R.normal, smooth, uvTri, triangles: () => [] }); continue; }
+    if (!loops) { for (const u of R.tris) faces.push({ outer: [pt(u * 3), pt(u * 3 + 1), pt(u * 3 + 2)], holes: [], normal: R.normal, smooth, uvTri, tri0: [pt(u * 3), pt(u * 3 + 1), pt(u * 3 + 2)], triangles: () => [] }); continue; }
     loops.sort((a, b) => Math.abs(area(b, R.normal)) - Math.abs(area(a, R.normal)));
     const outer = loops[0]; if (area(outer, R.normal) < 0) outer.reverse();
-    faces.push({ outer, holes: loops.slice(1).map((l) => (area(l, R.normal) > 0 ? l.reverse() : l)), normal: R.normal, smooth, uvTri, triangles: R.tris.length > 1 ? triangles : () => [] });
+    faces.push({ outer, holes: loops.slice(1).map((l) => (area(l, R.normal) > 0 ? l.reverse() : l)), normal: R.normal, smooth, uvTri, tri0: [pt(R.tris[0] * 3), pt(R.tris[0] * 3 + 1), pt(R.tris[0] * 3 + 2)], triangles: R.tris.length > 1 ? triangles : () => [] });
   }
   if (s !== g) s.dispose();
   return faces;
@@ -262,3 +291,6 @@ function area(l, n) { // signed area projected on normal
   let x = 0, y = 0, z = 0; for (let i = 0; i < l.length; i++) { const a = l[i], b = l[(i + 1) % l.length]; x += a[1] * b[2] - a[2] * b[1]; y += a[2] * b[0] - a[0] * b[2]; z += a[0] * b[1] - a[1] * b[0]; }
   return (x * n.x + y * n.y + z * n.z) / 2;
 }
+
+// building blocks shared with the preset library (presets.js)
+export const H = { P, bx, rb, cy, sp, merge, legs4, lathe, prism, archGeo, stairs, mulberry, fin };

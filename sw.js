@@ -1,13 +1,13 @@
 // Strova service worker — cache-first app shell so the app works fully offline.
 // Bump VERSION whenever you deploy changed files.
-const VERSION = 'strova-v21';
+const VERSION = 'strova-v22';
 const SHELL = [
   './', './index.html', './styles.css', './app.js', './manifest.json',
   './js/gl.js', './js/engine.js', './js/history.js', './js/brushes.js', './js/input.js',
   './js/store.js', './js/color.js', './js/editor.js', './js/projects.js', './js/ui.js',
   './js/slider.js', './js/textures.js', './js/library.js', './js/brushset.js', './js/encoder.worker.js', './js/assist.js', './js/selection.js', './js/timelapse.js', './js/colorstudio.js', './js/tracing.js', './js/canvas.js', './js/brushpacks.js', './js/exporters.js', './js/guides.js', './js/gif.js', './js/animation.js', './js/snapshots.js', './js/commands.js', './js/panels.js', './js/gradients.js', './js/watercolor.js', './js/abr.js', './js/radial.js', './js/recovery.js', './js/whatsnew.js', './js/imageio.js', './js/colorcoach.js', './js/wcstudio.js', './js/stampstudio.js', './js/stamps/index.js', './js/stamps/kit.js', './js/stamps/natural.js', './js/stamps/crafted.js',
   // 3D Studio (loaded only when a 3D project opens; cached here so it also works offline)
-  './js/s3d/studio.js', './js/s3d/io.js', './js/s3d/geom.js', './js/s3d/materials.js', './js/s3d/skp.worker.js',
+  './js/s3d/studio.js', './js/s3d/io.js', './js/s3d/geom.js', './js/s3d/materials.js', './js/s3d/skp.worker.js', './js/s3d/presets.js', './js/s3d/library.js',
   './vendor/three/three.module.js', './vendor/three/three.core.js',
   './vendor/three/addons/controls/OrbitControls.js', './vendor/three/addons/controls/TransformControls.js', './vendor/three/addons/environments/RoomEnvironment.js',
   './vendor/three/addons/exporters/GLTFExporter.js', './vendor/three/addons/exporters/OBJExporter.js', './vendor/three/addons/exporters/STLExporter.js',

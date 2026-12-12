@@ -439,3 +439,30 @@ Faces SketchUp can't store, such as zero-area slivers, are skipped and counted i
   - an undo snapshot takes 7 ms;
   - autosave takes about 130 ms;
   - a SketchUp export takes about 6 s.
+
+
+## Version 2.7: 3D Studio bug fix & preset update
+
+- **SketchUp import fixes:**
+  - Faces and edges drawn directly in the model (often the walls and floors) are imported. 2.6 dropped them.
+  - Edge-only groups come in as lines, and faces keep separate front and back materials.
+  - Tags and hidden objects are kept. Hidden objects come in hidden, and the dialog offers to show them.
+  - One parse also counts what can't be shown yet (hidden faces, text, dimensions, section planes, guides, scenes), and an import dialog lists them.
+- **SketchUp export:**
+  - Writes tags, loose edges and back materials.
+  - Small sub-millimetre parts are no longer lost.
+  - Every file is read back to check it.
+  - Verified round trips: 11,553 / 11,553 objects (Level-1) and 3,383 / 3,383 (a shop model).
+- **Menus:**
+  - Project ⋯ menus work again: Open, Rename, Duplicate, Save As, Export, Delete, and sorting.
+  - The 3D Studio ⋯ menu adds Import, Export, Project Settings and Reset Camera.
+  - The drawing title menu adds Duplicate, Save As, Export and Delete.
+  - Menus and dialogs scroll, and Escape closes menus.
+- **Preset library (`js/s3d/presets.js`, `js/s3d/library.js`):**
+  - 113 new parametric procedural presets, plus the 29 from 2.6 and 15 shapes, for 157 items in Furniture, Architecture, Decoration, Plants, Lighting and Shapes.
+  - 69 procedural materials.
+  - Search, category chips, thumbnails rendered on the device and cached, and drag-and-drop that lands on the floor or the surface under your finger.
+  - Editable dimensions that rebuild the model.
+  - Room templates: living room, bedroom, home office, café and empty space.
+  - All models are original and built in code. No downloaded assets.
+- **Performance:** in very large scenes, small parts are skipped while the camera moves. Saves keep only the textures in use.

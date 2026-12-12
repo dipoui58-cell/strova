@@ -15,7 +15,8 @@ export const PRESETS = {
 
 export class Projects {
   constructor(app) {
-    this.app = app; this.view = 'grid'; this.query = ''; this.section = 'projects'; this.urls = [];
+    this.app = app; this.view = 'grid'; this.query = ''; this.section = 'projects'; this.urls = []; this.sort = 'updated';
+    store.get('projectSort', 'updated').then((v) => { if (v !== this.sort) { this.sort = v; this.render(); } });
     $('#btn-new').setAttribute('data-menu-anchor', '');
     this.ws = 'draw'; store.get('workspace', 'draw').then((w) => { if (w !== this.ws) this.setWorkspace(w); });
     $('#btn-new').onclick = () => { const m = $(this.ws === '3d' ? '#new-menu-3d' : '#new-menu'); m.hidden = !m.hidden; };
@@ -42,8 +43,14 @@ export class Projects {
     $('#search-wrap').addEventListener('click', () => $('#search').focus());
     $('#see-all').onclick = () => this.nav('recent');
     $('#btn-proj-more').setAttribute('data-menu-anchor', '');
+    const sortBy = (v) => { this.sort = v; store.set('projectSort', v); this.render(); };
     $('#btn-proj-more').onclick = (e) => showMenu($('#more-menu'), [
-      { label: 'Sort: Recently edited', check: true },
+      { header: 'Sort projects' },
+      { label: 'Recently edited', check: this.sort === 'updated', action: () => sortBy('updated') },
+      { label: 'Newest first', check: this.sort === 'created', action: () => sortBy('created') },
+      { label: 'Name (A–Z)', check: this.sort === 'name', action: () => sortBy('name') },
+      { sep: true },
+      { label: this.ws === '3d' ? 'Import a 3D model…' : 'Import a .strova project…', action: () => $(this.ws === '3d' ? '#file-3d' : '#file-project').click() },
       { label: 'Settings', action: () => this.nav('settings') },
     ], e.currentTarget);
     $$('.nav-item').forEach((b) => b.addEventListener('click', () => this.nav(b.dataset.nav)));
@@ -66,7 +73,8 @@ export class Projects {
   async create3d(template = 'empty', name = null, open = true) {
     const all = (await store.listProjects()).filter((p) => p.kind === '3d');
     const id = crypto.randomUUID ? crypto.randomUUID() : String(Date.now());
-    const p = { id, kind: '3d', name: name || (template === 'room' ? `Room ${all.length + 1}` : `3D Model ${all.length + 1}`), w: 0, h: 0, layers: [], created: Date.now(), updated: Date.now(), template };
+    const label = { room: 'Room', living: 'Living room', bedroom: 'Bedroom', office: 'Home office', cafe: 'Café', space: 'Empty space' }[template];
+    const p = { id, kind: '3d', name: name || `${label || '3D Model'} ${all.length + 1}`, w: 0, h: 0, layers: [], created: Date.now(), updated: Date.now(), template };
     await store.putProject(p);
     if (open) this.app.openProject(id);
     return id;
@@ -82,6 +90,8 @@ export class Projects {
 
     this.urls.forEach(URL.revokeObjectURL); this.urls = [];
     let list = (await store.listProjects()).filter((p) => (this.ws === '3d') === (p.kind === '3d'));
+    if (this.sort === 'name') list.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
+    else if (this.sort === 'created') list.sort((a, b) => (b.created || 0) - (a.created || 0));
     if (this.query) list = list.filter((p) => p.name.toLowerCase().includes(this.query));
     const recentRow = $('#recent-row'), grid = $('#proj-grid');
     const showRecentRow = this.section === 'projects' && !this.query;
@@ -107,7 +117,11 @@ export class Projects {
       showMenu($('#more-menu'), [
         { header: p.kind === '3d' ? '3D model' : `${p.w} × ${p.h}` },
         { label: 'Open', action: () => this.app.openProject(p.id) },
-        { label: 'Rename', action: () => this.rename(p) },
+        { label: 'Rename…', action: () => this.rename(p) },
+        { label: 'Duplicate', action: () => this.duplicate(p) },
+        { label: 'Save As…', action: () => this.saveAs(p) },
+        { label: 'Export…', action: () => this.exportFrom(p) },
+        { sep: true },
         { label: 'Delete', danger: true, action: () => this.remove(p) },
       ], e.currentTarget);
     };
@@ -120,8 +134,25 @@ export class Projects {
     if (n) { p.name = n; await store.putProject(p); this.render(); }
   }
 
+  async duplicate(p, name) {
+    toast('Duplicating…', 900);
+    try { const c = await store.duplicateProject(p.id, name); toast(`Created “${c.name}”`); this.render(); return c; }
+    catch (err) { console.error(err); toast('Could not duplicate — storage may be full'); return null; }
+  }
+  async saveAs(p) {
+    const { promptText } = await import('./editor.js');
+    const n = await promptText('Save As', `${p.name} copy`); if (!n) return;
+    const c = await this.duplicate(p, n); if (c) this.app.openProject(c.id);
+  }
+  // open the project and show its export choices
+  async exportFrom(p) {
+    await this.app.openProject(p.id);
+    if (p.kind === '3d') { const b = this.app.studio?.q('[data-a="export"]'); if (b) this.app.studio.action('export', b); }
+    else { const b = $('#tb-share'); if (b && this.app.editor) setTimeout(() => this.app.editor.shareMenu(b), 150); }
+  }
+
   async remove(p) {
-    const ok = await modal(`<h2>Delete “${esc(p.name)}”?</h2><p>This permanently removes the artwork and its history from this iPad. It can’t be undone.</p>
+    const ok = await modal(`<h2>Delete “${esc(p.name)}”?</h2><p>${p.kind === '3d' ? 'This permanently removes the 3D model, its imported geometry and textures' : 'This permanently removes the artwork and its history'} from this iPad. It can’t be undone.</p>
       <div class="actions"><button class="btn-secondary" data-close>Cancel</button><button class="btn-primary" data-close="yes" style="background:#ff6b6b;color:#fff">Delete</button></div>`);
     if (ok !== 'yes') return;
     await store.deleteProject(p.id); toast('Deleted'); this.render();

@@ -123,33 +123,58 @@ async function importSkp(st, file, progress) {
   const tids = [];
   r.textures.forEach((t, i) => { const tid = newGid(); st.mats.blobs.set(tid, new Blob([t.data], { type: t.mime })); tids[i] = tid; });
   const def = 'skp-default'; if (!st.mats.custom.has(def)) st.mats.add({ id: def, name: 'Default', color: '#e8e6e1', rough: .85, double: true });
+  // OpenSKP marks a material double-sided when both sides of its faces look the same; otherwise the back side comes as
+  // its own triangles, so the material must stay front-side only (single) to avoid z-fighting.
   const mids = r.materials.map((m) => {
     const id = `skp:${newGid()}`, tid = m.tex !== null ? tids[m.tex] : null;
-    st.mats.add({ id, name: m.name, color: tid ? '#ffffff' : hex(m.rgb), blob: tid || undefined, uv: 'skp', rough: .8, metal: 0, opacity: m.opacity < 1 ? m.opacity : undefined, alphaTest: m.mask && tid ? .5 : undefined, double: m.double });
+    st.mats.add({ id, name: m.name, color: tid ? '#ffffff' : hex(m.rgb), blob: tid || undefined, uv: 'skp', rough: .8, metal: 0, opacity: m.opacity < 1 ? m.opacity : undefined, alphaTest: m.mask && tid ? .5 : undefined, double: m.double, single: !m.double });
     return id;
   });
   // geometry: one per unique mesh primitive, shared by every placement (components stay instanced)
-  const parts = new Map(); let tris = 0;
+  const parts = new Map(); let tris = 0, segs = 0;
   for (const res of r.resources) {
     parts.set(res.id, res.prims.map((p) => {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p.position, 3));
       if (p.normal?.length) g.setAttribute('normal', new THREE.BufferAttribute(p.normal, 3)); if (p.uv?.length) g.setAttribute('uv', new THREE.BufferAttribute(p.uv, 2));
       if (p.index?.length) g.setIndex(new THREE.BufferAttribute(p.index, 1)); if (!p.normal?.length) g.computeVertexNormals();
+      if (p.back?.length) g.userData.back = p.back; // back sides of faces whose two sides differ
       tris += (p.index?.length || p.position.length / 3) / 3;
       return { gid: st.regGeo(g), mat: mids[p.mat] ?? def, name: res.name };
     }));
   }
-  let count = 0;
+  // loose edges (lines without faces) become line parts
+  const lines = new Map();
+  for (const c of r.curves || []) {
+    if (c.position.length < 6) continue;
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(c.position, 3)); g.userData.lines = true;
+    segs += c.position.length / 6; lines.set(c.id, { gid: st.regGeo(g), mat: 'line', name: 'Edges' });
+  }
+  const partsOf = (n) => [...(n.mesh != null ? parts.get(n.mesh) || [] : []), ...(n.curve != null && lines.has(n.curve) ? [lines.get(n.curve)] : [])];
+  let count = 0, hiddenN = 0; const tags = new Set(), hiddenTags = new Set();
   const build = (n) => {
     count++;
-    const o = st.makeObject({ name: n.generated ? n.def : (n.name || n.def), kind: 'import', def: `skp:${n.def}:${n.mesh || ''}`, parts: n.mesh ? parts.get(n.mesh) || [] : [], children: n.children.map(build) });
+    if (n.hidden) { hiddenN++; if (n.layer && n.layer !== 'Layer0' && n.tagHidden) hiddenTags.add(n.layer); }
+    const o = st.makeObject({ name: n.generated ? n.def : (n.name || n.def), kind: 'import', def: `skp:${n.def}:${n.mesh ?? ''}:${n.curve ?? ''}`, parts: partsOf(n), children: n.children.map(build) });
     if (n.guid) o.userData.guid = n.guid;
+    if (n.layer && n.layer !== 'Layer0') { o.userData.tag = n.layer; tags.add(n.layer); }
     new THREE.Matrix4().fromArray(n.matrix).decompose(o.position, o.quaternion, o.scale); o.visible = !n.hidden;
     return o;
   };
-  const top = st.makeObject({ name: baseName(file.name), kind: 'import', children: r.root.children.map(build) });
+  // the model root holds the faces and edges drawn directly in the model (often the walls and floors)
+  const top = st.makeObject({ name: baseName(file.name), kind: 'import', parts: partsOf(r.root), children: r.root.children.map(build) });
   releaseWorker(); // give the parser's memory back
-  return { object: top, note: `Opened ${file.name}${version ? ` (SketchUp ${version.split('.')[0]})` : ''}: ${count.toLocaleString()} objects, ${Math.round(tris).toLocaleString()} triangles, ${r.materials.length} materials, ${r.textures.length} textures` };
+  const W = r.warnings || {}, warnings = [];
+  const n = (v, one, many) => `${v.toLocaleString()} ${v === 1 ? one : many}`;
+  if (W.hiddenFaces) warnings.push(`${n(W.hiddenFaces, 'hidden face', 'hidden faces')} (hidden in SketchUp too) were not imported`);
+  if (W.texts) warnings.push(`${n(W.texts, 'text label', 'text labels')} not imported`);
+  if (W.dimensions) warnings.push(`${n(W.dimensions, 'dimension', 'dimensions')} not imported (use the Measure tool)`);
+  if (W.sections) warnings.push(`${n(W.sections, 'section plane', 'section planes')} not imported`);
+  if (W.guides) warnings.push(`${n(W.guides, 'guide line or point', 'guide lines and points')} not imported`);
+  if (W.scenes) warnings.push(`${n(W.scenes, 'saved scene', 'saved scenes')} (camera views) not imported`);
+  if (hiddenN) warnings.push(`${n(hiddenN, 'object is', 'objects are')} hidden in the SketchUp file${hiddenTags.size ? ` (hidden tags: ${[...hiddenTags].slice(0, 6).join(', ')}${hiddenTags.size > 6 ? '…' : ''})` : ''}: imported but hidden — tap “Show hidden objects” or use the eye in Objects`);
+  if (W.unread) warnings.push(`${n(W.unread, 'top-level entity', 'top-level entities')} OpenSKP could not read`);
+  return { object: top, warnings, tags: [...tags], hiddenCount: hiddenN,
+    note: `Opened ${file.name}${version ? ` (SketchUp ${version.split('.')[0]})` : ''}: ${count.toLocaleString()} objects, ${Math.round(tris).toLocaleString()} triangles${segs ? `, ${Math.round(segs).toLocaleString()} edges` : ''}, ${r.materials.length} materials, ${r.textures.length} textures` };
 }
 
 // ---------------------------------------------------------------- export
@@ -204,7 +229,7 @@ async function snapshotPNG(st) {
 
 async function exportSkp(st, name, progress) {
   progress('Preparing the SketchUp model…');
-  const geos = {}, mats = {};
+  const geos = {}, mats = {}, tags = new Set();
   // structural fingerprint of an object's contents (its parts and child placements, recursively). Objects with the
   // same fingerprint are identical, so they become one shared SketchUp component instead of repeated copies.
   const intern = new Map(), keyOf = new Map(), uses = new Map();
@@ -212,7 +237,7 @@ async function exportSkp(st, name, progress) {
   const fp = (o) => {
     const ps = st.parts(o).map((p) => { p.updateMatrix(); return `${p.userData.gid}/${p.userData.mat}/${p.matrix.elements.map(r6).join(',')}`; }).sort();
     const cs = st.objChildren(o).map((c) => { c.updateMatrix(); return `${fp(c)}@${c.matrix.elements.map(r6).join(',')}${c.visible ? '' : 'h'}`; }).sort();
-    const sig = ps.join(';') + '|' + cs.join(';');
+    const sig = ps.join(';') + '|' + cs.join(';') + '|' + (o.userData.tag || '');
     let k = intern.get(sig); if (k === undefined) intern.set(sig, k = intern.size);
     keyOf.set(o, k); uses.set(k, (uses.get(k) || 0) + 1); return k;
   };
@@ -221,10 +246,11 @@ async function exportSkp(st, name, progress) {
     const k = keyOf.get(o), comp = uses.get(k) > 1;
     o.updateMatrix();
     const parts = st.parts(o).map((p) => { p.updateMatrix(); const g = p.geometry, gid = p.userData.gid;
-      if (!geos[gid]) geos[gid] = { position: g.attributes.position.array, normal: g.attributes.normal?.array || null, uv: g.attributes.uv?.array || null, index: g.index?.array || null };
-      mats[p.userData.mat] ||= true;
+      if (!geos[gid]) geos[gid] = { position: g.attributes.position.array, normal: g.attributes.normal?.array || null, uv: g.attributes.uv?.array || null, index: g.index?.array || null, back: g.userData.back || null, lines: !!g.userData.lines };
+      if (!g.userData.lines) mats[p.userData.mat] ||= true;
       return { gid, mat: p.userData.mat, m: p.matrix.equals(new THREE.Matrix4()) ? null : p.matrix.toArray() }; });
-    return { name: o.name, m: o.matrix.toArray(), hidden: !o.visible, comp, def: comp ? `k${k}` : null, defName: o.name, parts, children: st.objChildren(o).map(tree) };
+    if (o.userData.tag) tags.add(o.userData.tag);
+    return { name: o.name, m: o.matrix.toArray(), hidden: !o.visible, comp, def: comp ? `k${k}` : null, defName: o.name, tag: o.userData.tag || null, parts, children: st.objChildren(o).map(tree) };
   };
   const roots = st.objChildren(st.world).map(tree);
   if (!roots.length) throw new Error('The scene is empty: add something before exporting.');
@@ -235,7 +261,7 @@ async function exportSkp(st, name, progress) {
       tex: t ? { bytes: t.bytes, size: t.size || [1, 1], uv: d.tex ? 'metres' : d.uv === 'skp' ? 'skp' : 'gltf' } : null };
   }
   progress('Writing SketchUp file…');
-  const { result: bytes, stats } = await call({ op: 'export', tree: roots, geos, mats }, [], progress);
+  const { result: bytes, stats } = await call({ op: 'export', tree: roots, geos, mats, tags: [...tags] }, [], progress);
   // verify: read the file we just wrote back with OpenSKP
   progress('Checking the file…');
   const check = await call({ op: 'import', bytes: bytes.slice() }, [], () => {}).catch((e) => ({ error: e }));
@@ -243,5 +269,6 @@ async function exportSkp(st, name, progress) {
   if (check.error) throw new Error(`The written .skp did not read back: ${check.error.message}`);
   const n = (function count(x) { return x.children.reduce((a, c) => a + 1 + count(c), 0); })(check.result.root);
   return { blob: new Blob([bytes], { type: 'application/vnd.sketchup.skp' }), name: `${name}.skp`,
-    note: `Saved ${name}.skp (SketchUp 2017 format): ${stats?.faces ?? '?'} faces, ${n} objects${stats?.skipped ? `, ${stats.skipped} faces SketchUp would reject were skipped` : ''}${stats?.empty ? `, ${stats.empty} empty objects left out` : ''}. Verified by reading it back.` };
+    stats, check: check.result,
+    note: `Saved ${name}.skp (SketchUp 2017 format): ${stats?.faces ?? '?'} faces${stats?.edges ? `, ${stats.edges} edges` : ''}, ${n} objects${stats?.skipped ? `, ${stats.skipped} faces SketchUp would reject were skipped` : ''}${stats?.empty ? `, ${stats.empty} empty objects left out` : ''}. Verified by reading it back.` };
 }

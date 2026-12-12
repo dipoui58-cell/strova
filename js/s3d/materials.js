@@ -2,7 +2,7 @@
 // Library textures are sized in real-world metres; their UVs are in metres and texture.repeat = 1 / size.
 import * as THREE from '../../vendor/three/three.module.js';
 
-const S = 512;
+const S = 512, PI2 = Math.PI * 2;
 function rng(seed) { let s = seed >>> 0 || 1; return () => ((s = Math.imul(s ^ (s >>> 15), 2246822507) ^ Math.imul(s ^ (s >>> 13), 3266489909), (s ^= s >>> 16) >>> 0) / 4294967296); }
 // tileable value noise on a period-p lattice
 function noise2(seed, p) {
@@ -53,6 +53,11 @@ const GEN = {
   fabric: (a, seed = 29) => { const n = fbm(seed, 8, 3), A = hex(a);
     return pixels((u, v, i, j) => { const w = ((i >> 1) + (j >> 1)) % 2 ? Math.sin(i * 1.6) : Math.sin(j * 1.6); return A.map((c) => c * (.88 + w * .06 + n(u, v) * .1)); }); },
   carpet: (a, seed = 31) => { const r = rng(seed), A = hex(a), n = fbm(seed, 6, 3); return pixels((u, v) => A.map((c) => c * (.82 + r() * .22 + n(u, v) * .08))); },
+  terrazzo: (a, seed = 47) => { const r = rng(seed), A = hex(a), n = fbm(seed, 6, 3), cols = ['#b5523b', '#3f5f73', '#d7b46a', '#8a8f91', '#efe9df'];
+    const c = pixels((u, v) => A.map((k) => k * (.94 + n(u, v) * .08))), x = c.getContext('2d');
+    for (let i = 0; i < 260; i++) { const px = r() * S, py = r() * S, rx = 2 + r() * 8, ry = rx * (.5 + r() * .5), rot = r() * PI2; x.fillStyle = cols[Math.floor(r() * cols.length)];
+      for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) { x.beginPath(); x.ellipse(px + ox, py + oy, rx, ry, rot, 0, PI2); x.fill(); } } // wrapped: tileable
+    return c; },
   brushed: (a, seed = 37) => { const n = noise2(seed, 256), A = hex(a); return pixels((u, v) => A.map((c) => Math.min(255, c * (.86 + n(u * 4, v * 256) * .22)))); },
 };
 
@@ -92,8 +97,46 @@ export const LIBRARY = [
   { id: 'm-glass', name: 'Glass', color: '#bfe0ee', rough: .05, opacity: .3 },
   { id: 'm-water', name: 'Water', color: '#3f8fb5', rough: .05, opacity: .7 },
   { id: 'm-mirror', name: 'Mirror', color: '#f4f6f8', rough: 0, metal: 1 },
+  // 2.7 additions
+  { id: 't-cherry', name: 'Cherry', tex: ['wood', '#a8553a', '#6b2c1c', 6], size: [1, 1], rough: .6 },
+  { id: 't-ash', name: 'White ash', tex: ['wood', '#e8d8bd', '#b9a283', 8], size: [1, 1], rough: .7 },
+  { id: 't-ebony', name: 'Ebony', tex: ['wood', '#3a302b', '#141110', 10], size: [1, 1], rough: .5 },
+  { id: 't-herring', name: 'Light parquet', tex: ['parquet', '#dcc29a', '#a98457', 12], size: [1.6, 1.6], rough: .55 },
+  { id: 't-concrete-d', name: 'Dark concrete', tex: ['concrete', '#5f5f5c', 15], size: [2, 2], rough: .6 },
+  { id: 't-concrete-p', name: 'Polished concrete', tex: ['concrete', '#c9c6bf', 21], size: [3, 3], rough: .35 },
+  { id: 't-marble-b', name: 'Black marble', tex: ['marble', '#1d1d20', '#c9c4bb', 23], size: [1.5, 1.5], rough: .15 },
+  { id: 't-travertine', name: 'Travertine', tex: ['marble', '#e2d3b8', '#b59f7c', 27], size: [1.5, 1.5], rough: .5 },
+  { id: 't-terrazzo', name: 'Terrazzo', tex: ['terrazzo', '#e9e5dd'], size: [1, 1], rough: .35 },
+  { id: 't-subway', name: 'Subway tiles', tex: ['brick', '#f3f2ee', '#cfccc4', 33], size: [.6, .3], rough: .2 },
+  { id: 't-tiles-g', name: 'Green tiles', tex: ['tiles', '#4d7a5f', '#e8e6df', 6, 35], size: [.6, .6], rough: .25 },
+  { id: 't-tiles-t', name: 'Terracotta tiles', tex: ['tiles', '#b8643f', '#d8c7b3', 4, 39], size: [1.2, 1.2], rough: .7 },
+  { id: 't-rattan', name: 'Rattan', tex: ['fabric', '#c9a26b', 43], size: [.15, .15], rough: .9 },
+  { id: 'c-leather', name: 'Tan leather', color: '#8a5634', rough: .45 },
+  { id: 'c-leaf', name: 'Leaf green', color: '#4f8a3c', rough: .8 }, { id: 'c-leaf-d', name: 'Dark leaf', color: '#2f5a2c', rough: .8 },
+  { id: 'c-soil', name: 'Soil', color: '#4a3526', rough: 1 }, { id: 'c-cream', name: 'Cream', color: '#f3ead6', rough: .9 },
+  { id: 'm-brass', name: 'Brass', color: '#c9a35a', rough: .25, metal: 1 }, { id: 'm-copper', name: 'Copper', color: '#c27a4e', rough: .3, metal: 1 },
+  { id: 'm-alu', name: 'Aluminium', color: '#c8ccd0', rough: .35, metal: 1 }, { id: 'm-blacksteel', name: 'Black steel', color: '#2a2b2e', rough: .45, metal: .8 },
+  { id: 'm-glass-f', name: 'Frosted glass', color: '#e6eef2', rough: .5, opacity: .55 }, { id: 'm-glass-t', name: 'Tinted glass', color: '#5c6a70', rough: .05, opacity: .45 },
+  { id: 'e-bulb', name: 'Light (warm)', color: '#fff4df', emissive: '#ffd79a', ei: 2 },
+  { id: 'e-glass-glow', name: 'Glowing glass', color: '#fff8ee', emissive: '#ffe2b0', ei: .9, opacity: .92 },
+  { id: 'e-flame', name: 'Flame', color: '#ffb347', emissive: '#ff9a2e', ei: 2.5 },
 ];
 export const LIB = new Map(LIBRARY.map((m) => [m.id, m]));
+// groups for the library UI
+export function matGroup(m) {
+  const id = m.id;
+  if (id.startsWith('e-')) return 'Light';
+  if (/oak|walnut|pine|parquet|cherry|ash|ebony|herring|rattan/.test(id)) return 'Wood';
+  if (/marble|travertine|terrazzo/.test(id)) return 'Marble & terrazzo';
+  if (/tiles|checker|subway/.test(id)) return 'Tiles';
+  if (/concrete|plaster|stone|brick/.test(id)) return 'Concrete, brick & stone';
+  if (/glass|water/.test(id)) return 'Glass & water';
+  if (id.startsWith('m-') || id === 't-steel') return 'Metal';
+  if (/fabric|velvet|carpet|leather/.test(id)) return 'Fabric & leather';
+  if (/grass|leaf|soil/.test(id)) return 'Nature';
+  return 'Colours';
+}
+export const MAT_GROUPS = ['Wood', 'Glass & water', 'Concrete, brick & stone', 'Marble & terrazzo', 'Metal', 'Tiles', 'Fabric & leather', 'Nature', 'Light', 'Colours'];
 
 const canvasCache = new Map();
 export function libCanvas(id) {
@@ -116,17 +159,23 @@ export class MaterialStore {
     this.mats = new Map(); this.texs = new Map(); this.onChange = onChange;
   }
   desc(id) { return this.custom.get(id) || LIB.get(id) || LIB.get('c-grey'); }
-  add(desc) { this.custom.set(desc.id, desc); this.mats.get(desc.id)?.dispose(); this.mats.delete(desc.id); return desc.id; }
-  get(id) {
-    let m = this.mats.get(id); if (m) return m;
+  add(desc) { this.custom.set(desc.id, desc); for (const k of [desc.id, `${desc.id}|f`]) { this.mats.get(k)?.dispose(); this.mats.delete(k); } return desc.id; }
+  // front = true: a front-side-only variant, for geometry that carries its own back faces (SketchUp faces whose two
+  // sides have different materials) so the two sides never z-fight.
+  get(id, front = false) {
+    const key = front ? `${id}|f` : id;
+    let m = this.mats.get(key); if (m) return m;
     const d = this.desc(id);
     m = new THREE.MeshStandardMaterial({ color: new THREE.Color().setStyle(d.color || '#ffffff'), roughness: d.rough ?? .8, metalness: d.metal ?? 0 });
     if (d.opacity !== undefined && d.opacity < 1) { m.transparent = true; m.opacity = d.opacity; m.depthWrite = d.opacity > .6; }
     if (d.alphaTest) m.alphaTest = d.alphaTest;
-    if (d.double || d.opacity < 1) m.side = THREE.DoubleSide;
+    if (d.emissive) { m.emissive.set(d.emissive); m.emissiveIntensity = d.ei ?? 1; }
+    // Strova's own materials are two-sided so flat shapes never vanish when seen from behind; imported SketchUp
+    // materials keep their own sidedness (d.single), since SketchUp gives each side of a face its own material.
+    if (!front && (d.double || d.opacity < 1 || !d.single)) m.side = THREE.DoubleSide;
     const tex = this.texture(d); if (tex) { m.map = tex; if (!d.blob) m.color.set('#ffffff'); }
     m.name = d.name || id; m.userData.mid = id;
-    this.mats.set(id, m); return m;
+    this.mats.set(key, m); return m;
   }
   texture(d) {
     const key = d.blob ? `b:${d.blob}` : d.tex ? `l:${d.id}` : null; if (!key) return null;
@@ -151,5 +200,6 @@ export class MaterialStore {
   isTextured(id) { const d = this.desc(id); return !!(d.tex || d.blob); }
   usesMetres(id) { return !!this.desc(id).tex; }
   dispose() { this.mats.forEach((m) => m.dispose()); this.texs.forEach((t) => { t.dispose(); t.image?.close?.(); }); this.mats.clear(); this.texs.clear(); }
-  toJSON() { return { custom: [...this.custom.values()] }; }
+  // used: Set of material ids the saved scene uses; others (and their texture images) aren't written
+  toJSON(used = null) { return { custom: [...this.custom.values()].filter((d) => !used || used.has(d.id)) }; }
 }

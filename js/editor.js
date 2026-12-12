@@ -977,8 +977,13 @@ export class Editor {
       { label: 'Canvas…', action: () => this.canvasMenu(anchor) },
       { label: 'Versions…', action: () => this.versionsDialog() },
       { label: 'Rename', action: async () => { const n = await promptText('Rename Project', d.name); if (n) { d.name = n; $('#doc-title').textContent = n; this.scheduleSave(0); } } },
+      { label: 'Duplicate', action: async () => { await this.save(); const c = await this.app.projects.duplicate(this.project); if (c) toast(`Created “${c.name}” in your projects`); } },
+      { label: 'Save As…', action: async () => { const n = await promptText('Save As', `${d.name} copy`); if (!n) return; await this.save(); const c = await this.app.projects.duplicate(this.project, n); if (c) this.app.openProject(c.id); } },
+      { label: 'Export…', action: () => this.shareMenu($('#tb-share')) },
       { label: 'Export PNG', action: () => this.export('image/png', 'png') },
+      { sep: true },
       { label: 'Back to Projects', action: () => this.app.showProjects() },
+      { label: 'Delete Project…', danger: true, action: async () => { const p = this.project; await this.app.showProjects(); await this.app.projects.remove(p); } },
     ], anchor);
   }
 

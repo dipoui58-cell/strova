@@ -12,3 +12,8 @@ Strova is a no-build static app, so these npm packages are vendored as plain ES 
 Each tarball's integrity was checked against the npm registry's sha512.
 
 The only change: the bare imports `"fflate"`, `"flatbuffers"` and `"earcut"` in `openskp.js` were rewritten to the relative paths above.
+
+**Strova addition (2.7):** two internal functions are re-exported at the end of `openskp.js`
+(`_parseToRaw`, `_buildInstancedSceneFromParsed`), so a single parse yields both the 3D scene and the
+counts of entities Strova can't import yet (hidden faces, text, dimensions, section planes, guides, scenes).
+No OpenSKP code was changed.

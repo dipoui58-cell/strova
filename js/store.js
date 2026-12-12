@@ -73,6 +73,28 @@ export const store = {
     });
   },
 
+  // Full copy of a project under a new id (artwork layers, replay strokes, or a 3D scene with its geometry and textures).
+  async duplicateProject(id, name) {
+    const p = await this.getProject(id); if (!p) throw new Error('Project not found');
+    const nid = crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}${Math.random().toString(36).slice(2)}`;
+    const copy = { ...p, id: nid, name: name || `${p.name} copy`, created: Date.now(), updated: Date.now() };
+    if (p.kind === '3d') {
+      for (const pre of [`s3dg:${id}:`, `s3dt:${id}:`]) { // chunked so huge imports don't build one giant transaction
+        const ks = await this.keys(pre);
+        for (let i = 0; i < ks.length; i += 200) { const part = ks.slice(i, i + 200), vals = await this.getMany(part); await this.setMany(part.map((k, j) => [k.replace(`:${id}:`, `:${nid}:`), vals[j]])); }
+      }
+      const scene = await this.get(`s3d:${id}`, null); if (scene) await this.set(`s3d:${nid}`, scene);
+    } else {
+      const d = await db();
+      const layers = await Promise.all((p.layers || []).map((l) => req(d.transaction('layers').objectStore('layers').get(`${id}:${l.id}`)).then((b) => [l.id, b])));
+      await this.putLayers(nid, layers.filter(([, b]) => b));
+      const strokes = await this.getStrokes(id);
+      if (strokes.length) await tx(['strokes'], 'readwrite', (t) => { const s = t.objectStore('strokes'); for (const r of strokes) s.add({ ...r, projectId: nid }); });
+    }
+    await this.putProject(copy);
+    return copy;
+  },
+
   // Version snapshots: metadata (+ the .strova blob when OPFS is unavailable), keyed by rec.key.
   putSnapshot(rec) { return tx(['snapshots'], 'readwrite', (t) => t.objectStore('snapshots').put(rec, rec.key)); },
   async listSnapshots(projectId) { const d = await db(); return req(d.transaction('snapshots').objectStore('snapshots').index('project').getAll(projectId)); },

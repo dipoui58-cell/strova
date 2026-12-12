@@ -22,16 +22,19 @@ export function modal(html, mount) {
   });
 }
 
-let openMenu = null;
-export function closeMenus() { if (openMenu) { openMenu.hidden = true; openMenu = null; } }
+let openMenu = null, openAnchor = null;
+export function closeMenus() { if (openMenu) { openMenu.hidden = true; openMenu = null; openAnchor = null; } }
 document.addEventListener('pointerdown', (e) => {
   if (openMenu && !openMenu.contains(e.target) && !e.target.closest('[data-menu-anchor]')) closeMenus();
 }, true);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && openMenu) { closeMenus(); e.stopPropagation(); } }, true);
 
 /**
  * items: { label, action, danger, check:boolean, sep:true, header:'text', range:{value,min,max,oninput,onchange} }
  */
 export function showMenu(el, items, anchor, place = 'below') {
+  // tapping the button of the menu that is open closes it (mouse, touch and Apple Pencil all end in a click)
+  if (openMenu === el && anchor && openAnchor === anchor) { closeMenus(); return; }
   closeMenus();
   el.innerHTML = '';
   for (const it of items) {
@@ -45,16 +48,22 @@ export function showMenu(el, items, anchor, place = 'below') {
       });
       el.append(row); continue;
     }
-    const b = document.createElement('button');
+    const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'menuitem');
     b.textContent = it.label;
     if (it.danger) b.classList.add('danger');
     if (it.check !== undefined) { b.classList.add('check'); if (it.check) b.classList.add('on'); }
-    b.addEventListener('click', () => { if (!it.keepOpen) closeMenus(); it.action?.(b); });
+    if (it.disabled) b.disabled = true;
+    b.addEventListener('click', (e) => { e.stopPropagation(); if (!it.keepOpen) closeMenus(); it.action?.(b); });
     el.append(b);
   }
-  el.hidden = false; openMenu = el;
+  el.setAttribute('role', 'menu');
+  el.hidden = false; openMenu = el; openAnchor = anchor || null;
+  // a menu living inside a screen that isn't shown (e.g. the editor's menu used from the gallery) would open at 0×0:
+  // move it to the document so it is always visible
+  if (!el.getClientRects().length) document.body.append(el);
+  el.style.maxHeight = `${innerHeight - 16}px`;
   if (anchor) {
-    const r = anchor.getBoundingClientRect(), mw = el.offsetWidth, mh = el.offsetHeight;
+    const r = anchor.getBoundingClientRect(), mw = el.offsetWidth, mh = Math.min(el.offsetHeight, innerHeight - 16);
     let x = place === 'left' ? r.left - mw - 8 : r.right - mw;
     let y = place === 'left' ? r.top : place === 'above' ? r.top - mh - 8 : r.bottom + 8;
     x = Math.max(8, Math.min(innerWidth - mw - 8, x)); y = Math.max(8, Math.min(innerHeight - mh - 8, y));

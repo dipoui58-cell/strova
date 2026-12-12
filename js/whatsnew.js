@@ -24,8 +24,17 @@ const ICON = {
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   scatter: '<circle cx="6" cy="7" r="2"/><circle cx="16" cy="5" r="1.5"/><circle cx="11" cy="13" r="2.5"/><circle cx="18" cy="15" r="1.8"/><circle cx="6" cy="18" r="1.4"/>',
 };
-export const APP_VERSION = '2.6';
+export const APP_VERSION = '2.7';
 export const RELEASES = [
+  { version: '2.7', date: '2026-12-12', tagline: '3D Studio bug fix & preset update: complete SketchUp imports and 150+ ready-to-use models.', items: [
+    { tag: 'FIXED', icon: 'import', title: 'SketchUp walls & objects no longer go missing', desc: 'Walls, floors and anything drawn directly in the model now import, along with every group and component. Lines without faces come in as edges, faces keep a different front and back material, and tags (layers) are kept. Tested with real files of up to 36,000 objects.' },
+    { tag: 'NEW', icon: 'shield', title: 'Clear import notes', desc: 'After opening a .skp, Strova lists anything it couldn’t show (hidden faces, text, dimensions, section planes, guides, scenes) instead of dropping it silently. Objects hidden in SketchUp come in hidden, with a “Show hidden objects” button.' },
+    { tag: 'IMPROVED', icon: 'layers', title: 'Better .skp export', desc: 'Exported SketchUp files keep tags, edges, back-side materials and very small parts (buttons, screws), and every export is read back to check nothing was lost.' },
+    { tag: 'FIXED', icon: 'fix', title: 'Three-dot menus work everywhere', desc: 'The ⋯ menus on project cards and the Projects screen open again, with Open, Rename, Duplicate, Save As, Export and Delete. The 3D Studio has a new ⋯ menu with Import, Export, Project Settings and Reset Camera. Menus work with mouse, touch and Apple Pencil, and long menus and dialogs scroll.' },
+    { tag: 'NEW', icon: 'cube', title: '150+ ready-to-use 3D presets', desc: 'Original procedural furniture, architecture (walls with doors and windows, stairs, roofs), decoration, plants and lighting, plus 69 materials. Search them, browse by category, see thumbnails, and drag them onto the floor or any surface. Change Width, Height and Depth and the model rebuilds to size.' },
+    { tag: 'NEW', icon: 'move3d', title: 'Room templates', desc: 'Start from a living room, bedroom, home office, café or an empty space with walls, a door and a window, from New Project or the Add tab. Everything in them stays editable.' },
+    { tag: 'IMPROVED', icon: 'sun', title: 'Smoother big models', desc: 'Large scenes stay fluid while you orbit (small details pause until the camera stops). Saving keeps only the textures a scene uses, and flat shapes stay visible from both sides.' },
+  ] },
   { version: '2.6', date: '2026-12-12', tagline: 'Strova 3D Studio: build rooms, furniture and models next to your drawings.', items: [
     { tag: 'NEW', icon: 'cube', title: 'Strova 3D Studio', desc: 'A second workspace beside the Drawing Studio. Switch with “Drawing Studio | 3D Studio” on the Projects screen. Your drawings, brushes and projects are unchanged.' },
     { tag: 'NEW', icon: 'import', title: 'Open & save SketchUp files', desc: 'Open .skp files from SketchUp 3 to 2026, with groups, components, materials and textures. Edit them and export a real .skp (SketchUp 2017 format, which opens in SketchUp 2017 and newer). Powered by the open-source OpenSKP library, on your device.' },

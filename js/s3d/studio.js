@@ -8,11 +8,13 @@ import * as THREE from '../../vendor/three/three.module.js';
 import { OrbitControls } from '../../vendor/three/addons/controls/OrbitControls.js';
 import { TransformControls } from '../../vendor/three/addons/controls/TransformControls.js';
 import { RoomEnvironment } from '../../vendor/three/addons/environments/RoomEnvironment.js';
-import { SHAPES, FURNITURE, PARAM_LABELS, boxUV, pushPull, planarRegion, newGid, soup } from './geom.js';
+import { SHAPES, FURNITURE, PARAM_LABELS, boxUV, pushPull, planarRegion, newGid, soup, withoutTris } from './geom.js';
 import { MaterialStore, LIBRARY, swatchURL } from './materials.js';
 import { store } from '../store.js';
 import { toast, modal, showMenu, esc, download } from '../ui.js';
 import * as IO from './io.js';
+import { PRESET, presetParts, ROOMS, EXTRA_LABELS } from './presets.js';
+import { renderLibrary } from './library.js';
 
 const ICON = {
   select: 'M6 3l12 9-6 1 3.5 7-2.5 1-3.5-7L6 18z',
@@ -25,7 +27,7 @@ const ICON = {
   paint: 'M16.5 3.5 21 8l-9 9-6-6zM5 13l6 6-4 2-4-4zm14 2s2 2.6 2 4a2 2 0 0 1-4 0c0-1.4 2-4 2-4z',
   orbit: 'M12 5c5 0 9 3.1 9 7s-4 7-9 7-9-3.1-9-7 4-7 9-7zm0 2c-3.9 0-7 2.2-7 5s3.1 5 7 5 7-2.2 7-5-3.1-5-7-5zm0 2.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z',
   undo: 'M8 7V3L2 9l6 6v-4h6a4 4 0 0 1 0 8h-3v2h3a6 6 0 0 0 0-12z', redo: 'M16 7V3l6 6-6 6v-4h-6a4 4 0 0 0 0 8h3v2h-3a6 6 0 0 1 0-12z',
-  back: 'M15.4 5.4 14 4l-8 8 8 8 1.4-1.4L8.8 12z', eye: 'M12 5c5 0 9 4.5 10 7-1 2.5-5 7-10 7S3 14.5 2 12c1-2.5 5-7 10-7zm0 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z',
+  back: 'M15.4 5.4 14 4l-8 8 8 8 1.4-1.4L8.8 12z', more: 'M5 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm7 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm7 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4z', eye: 'M12 5c5 0 9 4.5 10 7-1 2.5-5 7-10 7S3 14.5 2 12c1-2.5 5-7 10-7zm0 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z',
   eyeoff: 'M3 4.3 4.3 3 21 19.7 19.7 21l-3.2-3.2A10.6 10.6 0 0 1 12 19c-5 0-9-4.5-10-7 .6-1.5 2.1-3.6 4.2-5.1zM12 5c5 0 9 4.5 10 7-.4 1-1.2 2.3-2.4 3.5L8.6 6.6A10 10 0 0 1 12 5z',
   lock: 'M7 10V7a5 5 0 0 1 10 0v3h2v11H5V10zm2 0h6V7a3 3 0 0 0-6 0z', chevron: 'M9 6l6 6-6 6-1.4-1.4L12.2 12 7.6 7.4z',
   export: 'M12 3l5 5-1.4 1.4L13 6.8V15h-2V6.8L8.4 9.4 7 8zM4 14h2v5h12v-5h2v7H4z', import: 'M11 3h2v8.2l2.6-2.6L17 10l-5 5-5-5 1.4-1.4 2.6 2.6zM4 14h2v5h12v-5h2v7H4z',
@@ -63,7 +65,7 @@ export class Studio3D {
         <div class="s3-l"><button class="icon-btn" data-a="back" aria-label="Back to projects">${svg('back')}</button><button class="s3-title" data-a="rename"></button><span class="s3-saved"></span></div>
         <div class="seg s3-ws"><button data-ws="draw">Drawing Studio</button><button class="active" data-ws="3d">3D Studio</button></div>
         <div class="s3-r"><button class="icon-btn" data-a="undo" aria-label="Undo">${svg('undo')}</button><button class="icon-btn" data-a="redo" aria-label="Redo">${svg('redo')}</button>
-          <button class="icon-btn" data-a="import" data-menu-anchor aria-label="Import">${svg('import')}</button><button class="btn-primary s3-export" data-a="export" data-menu-anchor>${svg('export')}Export</button></div>
+          <button class="icon-btn" data-a="import" data-menu-anchor aria-label="Import">${svg('import')}</button><button class="btn-primary s3-export" data-a="export" data-menu-anchor>${svg('export')}Export</button><button class="icon-btn" data-a="more" data-menu-anchor aria-label="Project menu" title="Project menu">${svg('more')}</button></div>
       </header>
       <nav class="s3-rail">${TOOLS.map(([k, n, key]) => `<button class="rail-btn" data-tool="${k}" title="${n} (${key})" aria-label="${n}">${svg(k)}<span>${n}</span></button>`).join('')}</nav>
       <aside class="s3-side" title="Tap the active tab to fold the panel away"><div class="seg wide s3-tabs"><button data-tab="add" class="active">Add</button><button data-tab="objects">Objects</button><button data-tab="edit">Edit</button><button data-tab="scene">Scene</button></div><div class="s3-pane" data-scroll></div></aside>
@@ -97,7 +99,7 @@ export class Studio3D {
     this.savedGeos = new Set(); this.savedBlobs = new Set();
     this.initGL();
     const st = await store.get(`s3d:${id}`, null);
-    if (st) await this.load(st); else if (p.template === 'room') this.makeRoom();
+    if (st) await this.load(st); else if (p.template === 'room') this.makeRoom(); else if (ROOMS.some((r) => r.id === p.template)) this.buildRoom(p.template);
     this.q('.s3-title').textContent = p.name;
     this.setTool('select'); this.setTab(this.world.children.length ? 'objects' : 'add');
     this.applySettings(); if (st?.cam) this.setCam(st.cam); else this.viewBtn('fit');
@@ -110,8 +112,9 @@ export class Studio3D {
 
   async close() {
     if (!this.project) return;
-    clearTimeout(this.saveTimer); await this.save(true).catch((e) => console.error(e));
-    await this.gcStorage().catch(() => {});
+    clearTimeout(this.saveTimer);
+    if (!this.discard) { await this.save(true).catch((e) => console.error(e)); await this.gcStorage().catch(() => {}); }
+    this.discard = false;
     removeEventListener('keydown', this.onKey);
     this.running = false; cancelAnimationFrame(this.raf);
     this.disposeGL(); this.project = null;
@@ -142,6 +145,10 @@ export class Studio3D {
     this.controls.enableDamping = false; this.controls.screenSpacePanning = true; this.controls.maxPolarAngle = Math.PI * .995;
     this.controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
     this.controls.addEventListener('change', () => { this.needs = true; });
+    // big scenes: small parts (layer 1 only) are skipped while the camera moves, and come back when it stops
+    this.controls.addEventListener('start', () => { this.moving = true; });
+    this.controls.addEventListener('end', () => { this.moving = false; this.needs = true; });
+    for (const c of [this.cam, this.ortho]) c.layers.enable(1);
     this.tc = new TransformControls(this.cam, this.canvas); this.tc.setSize(isTouchMac() ? 1.25 : 1);
     this.scene.add(this.tc.getHelper());
     this.tc.addEventListener('dragging-changed', (e) => { this.controls.enabled = !e.value; if (e.value) this.tcStart(); else this.tcEnd(); });
@@ -150,7 +157,7 @@ export class Studio3D {
     this.pivot = new THREE.Object3D(); this.scene.add(this.pivot);
     this.selBoxes = new THREE.Group(); this.helpers.add(this.selBoxes);
     this.measureGroup = new THREE.Group(); this.helpers.add(this.measureGroup);
-    this.ray = new THREE.Raycaster();
+    this.ray = new THREE.Raycaster(); this.ray.layers.enableAll();
     this.ro = new ResizeObserver(() => this.resize()); this.ro.observe(this.canvas);
     this.bindPointer();
     this.resize();
@@ -160,7 +167,7 @@ export class Studio3D {
     this.ro?.disconnect(); this.tc?.detach(); this.tc?.dispose(); this.controls?.dispose();
     this.unbindPointer?.();
     this.scene?.traverse((o) => { if (o.isMesh || o.isLine || o.isLineSegments) { if (!o.userData.part) o.geometry?.dispose(); if (o.material && !o.userData.part) [].concat(o.material).forEach((m) => m.dispose()); } });
-    this.geos.forEach((g) => g.dispose()); this.geos.clear();
+    this.geos.forEach((g) => g.dispose()); this.geos.clear(); this.furnCache?.clear(); this.preCache?.clear(); // cached parts point at geometry just freed
     this.mats?.dispose(); this.envTex?.dispose(); this.envTex = null; this.pmrem?.dispose(); this.pmrem = null;
     this.renderer?.dispose(); this.renderer?.forceContextLoss?.(); this.renderer = null;
     // a canvas whose context was released can't host a new renderer: swap in a fresh one for next time
@@ -178,16 +185,31 @@ export class Studio3D {
     if (!this.running) return;
     this.raf = requestAnimationFrame(() => this.loop());
     if (!this.needs) return; this.needs = false;
+    if (this.detailDirty && !this.moving) this.classifyDetail();
+    const lite = this.moving && this.heavy;
+    if (lite !== !!this.liteOn) { this.liteOn = lite; for (const c of [this.cam, this.ortho]) if (lite) c.layers.disable(1); else c.layers.enable(1); if (!lite) this.needs = true; }
     if (this.shadowDirty) { this.renderer.shadowMap.needsUpdate = true; this.shadowDirty = false; }
     this.renderer.render(this.scene, this.camera);
     this.drawLabels();
   }
 
+  // Scenes with thousands of parts (large SketchUp imports) stay fluid: parts smaller than ~0.6% of the scene go on
+  // layer 1, which the camera skips while orbiting/panning/zooming.
+  classifyDetail() {
+    this.detailDirty = false; this.world.updateMatrixWorld(); const parts = this.allParts(); this.heavy = parts.length > 2500;
+    const sph = new THREE.Sphere();
+    if (!this.heavy) { for (const p of parts) p.layers.set(0); return; }
+    const R = this.worldBox().getBoundingSphere(sph).radius || 1, lim = R * .006;
+    for (const p of parts) { const g = p.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); sph.copy(g.boundingSphere).applyMatrix4(p.matrixWorld); p.layers.set(sph.radius < lim ? 1 : 0); }
+  }
+
   // ---------------------------------------------------------------- objects
   regGeo(g, gid) { g.userData.gid = gid || g.userData.gid || newGid(); this.geos.set(g.userData.gid, g); g.computeBoundingSphere(); return g.userData.gid; }
   makePart(gid, mat, name = '', m = null) {
-    const mesh = new THREE.Mesh(this.geos.get(gid), this.mats.get(mat));
-    mesh.userData = { part: true, gid, mat }; mesh.name = name; mesh.castShadow = mesh.receiveShadow = true;
+    const g = this.geos.get(gid);
+    // loose edges (imported SketchUp lines) draw as line segments; geometry with its own back faces renders one-sided
+    const mesh = g.userData.lines ? new THREE.LineSegments(g, this.lineMat ||= new THREE.LineBasicMaterial({ color: 0x2b2b2b })) : new THREE.Mesh(g, this.mats.get(mat, !!g.userData.back));
+    mesh.userData = { part: true, gid, mat, line: !!g.userData.lines }; mesh.name = name; mesh.castShadow = mesh.receiveShadow = !g.userData.lines;
     if (m) { mesh.matrix.fromArray(m); mesh.matrix.decompose(mesh.position, mesh.quaternion, mesh.scale); }
     return mesh;
   }
@@ -211,6 +233,62 @@ export class Studio3D {
     (this.furnCache ||= new Map()).set(id, parts);
     return this.makeObject({ name: f.name, kind: 'furniture', def: `furn:${id}`, parts });
   }
+  // a parametric preset (presets.js): same parameters → same shared geometry (and one SketchUp component on export)
+  presetObject(id, p = null) {
+    const d = PRESET.get(id); if (!d) return null;
+    const params = { ...d.p, ...(p || {}) }, key = `${id}|${Object.entries(params).map(([k, v]) => `${k}=${+(+v).toFixed(4)}`).join(',')}`;
+    let parts = this.preCache?.get(key);
+    if (!parts || parts.some((x) => !this.geos.has(x.gid))) {
+      parts = presetParts(id, params).map((x) => { x.geo.userData.uvMetres = true; return { gid: this.regGeo(x.geo), mat: x.mat, name: x.name }; });
+      (this.preCache ||= new Map()).set(key, parts);
+    }
+    return this.makeObject({ name: d.name, kind: 'preset', shape: { preset: id, p: params }, def: `pre:${key}`, parts });
+  }
+  presetEdit(o, k, v) {
+    const sh = o.userData.shape; if (!Number.isFinite(v) || v < 0 || (v === 0 && !['e', 's'].includes(k))) return;
+    const fresh = this.presetObject(sh.preset, { ...sh.p, [k]: k === 'n' ? Math.max(2, Math.round(v)) : v }); if (!fresh) return;
+    // keep materials the user painted, matched by part name
+    const painted = new Map(this.parts(o).map((m) => [m.name, m.userData.mat]));
+    this.parts(o).forEach((m) => o.remove(m));
+    let repainted = false;
+    this.parts(fresh).forEach((m) => { const mid = painted.get(m.name); if (mid && mid !== m.userData.mat) { m.userData.mat = mid; m.material = this.mats.get(mid, !!m.geometry.userData.back); repainted = true; } o.add(m); });
+    o.userData.shape = fresh.userData.shape; o.userData.def = repainted ? newGid() : fresh.userData.def;
+    this.updateSelBoxes(); this.applySettings(); this.commit();
+  }
+  // a room template (presets.js ROOMS), placed at `at`; returns the objects it added
+  buildRoom(id, at = new THREE.Vector3()) {
+    const R = ROOMS.find((r) => r.id === id); if (!R) return [];
+    const made = [];
+    const place = (spec, x, z, ry = 0, params = null, mat = null, name = null, y = 0) => {
+      const [t, k] = spec.split(':');
+      const o = t === 'pre' ? this.presetObject(k, params) : t === 'furn' ? this.furnitureObject(k) : this.shapeObject(k, params || SHAPES[k].p, mat || 'c-white');
+      if (!o) return;
+      if (mat && t === 'pre') { const m = this.parts(o)[0]; m.userData.mat = mat; m.material = this.mats.get(mat); o.userData.def = newGid(); }
+      if (name) o.name = name;
+      o.position.set(at.x + x, at.y + y, at.z + z); o.rotation.y = ry; this.world.add(o); made.push(o);
+    };
+    R.build(place);
+    return made;
+  }
+  async addRoom(id) {
+    const R = ROOMS.find((r) => r.id === id); if (!R) return;
+    let at = new THREE.Vector3();
+    if (this.objChildren(this.world).length) {
+      const ch = await modal(`<h2>Add “${esc(R.name)}”</h2><p>Your scene already has objects. Place the room next to them, or replace the scene (you can undo).</p>
+        <div class="actions"><button class="btn-secondary" data-close>Cancel</button><button class="btn-secondary" data-close="replace">Replace scene</button><button class="btn-primary" data-close="beside">Place beside</button></div>`);
+      if (!ch) return;
+      if (ch === 'replace') { this.tc.detach(); this.ctx = null; this.updateCrumb(); this.world.clear(); }
+      else { const b = this.worldBox(); at = new THREE.Vector3(b.max.x + 5, 0, (b.min.z + b.max.z) / 2); }
+    }
+    const made = this.buildRoom(id, at); this.select([]); this.applySettings();
+    this.focusBox(this.worldBox(made)); this.commit(); toast(`Added the ${R.name.toLowerCase()} · ${made.length} objects, all editable`);
+  }
+  focusBox(box) {
+    if (box.isEmpty()) return; const c = box.getCenter(new THREE.Vector3()), r = Math.max(.5, box.getBoundingSphere(new THREE.Sphere()).radius);
+    if (this.camera === this.ortho) this.useOrtho(false);
+    const d = new THREE.Vector3(1, .75, 1).normalize(), dist = r / Math.sin(this.cam.fov * DEG / 2) * 1.05;
+    this.controls.target.copy(c); this.cam.position.copy(c).addScaledVector(d, dist); this.controls.update(); this.needs = true;
+  }
   makeRoom() {
     const add = (o, x, y, z, ry = 0) => { o.position.set(x, y, z); o.rotation.y = ry; this.world.add(o); return o; };
     add(this.shapeObject('floor', { w: 6, h: .1, d: 5 }, 't-parquet'), 0, -.1, 0).name = 'Floor';
@@ -227,13 +305,14 @@ export class Studio3D {
   // ---------------------------------------------------------------- snapshot / undo / save
   snap(o) {
     o.updateMatrix(); const u = o.userData;
-    return { id: u.id, name: o.name, def: u.def, kind: u.kind, shape: u.shape, locked: u.locked, hidden: !o.visible, m: o.matrix.toArray(),
+    return { id: u.id, name: o.name, def: u.def, kind: u.kind, shape: u.shape, locked: u.locked, hidden: !o.visible, tag: u.tag || undefined, guid: u.guid || undefined, m: o.matrix.toArray(),
       parts: this.parts(o).map((p) => { p.updateMatrix(); return { gid: p.userData.gid, mat: p.userData.mat, name: p.name, m: p.matrix.equals(IDENT) ? null : p.matrix.toArray() }; }),
       children: this.objChildren(o).map((c) => this.snap(c)) };
   }
   unsnap(n) {
     const o = this.makeObject({ name: n.name, kind: n.kind, shape: n.shape, def: n.def, parts: n.parts.filter((p) => this.geos.has(p.gid)), children: n.children.map((c) => this.unsnap(c)) });
     Object.assign(o.userData, { id: n.id, locked: !!n.locked }); o.visible = !n.hidden;
+    if (n.tag) o.userData.tag = n.tag; if (n.guid) o.userData.guid = n.guid;
     o.matrix.fromArray(n.m); o.matrix.decompose(o.position, o.quaternion, o.scale);
     return o;
   }
@@ -245,10 +324,10 @@ export class Studio3D {
     const byId = new Map(); this.world.traverse((o) => { if (o.userData.obj) byId.set(o.userData.id, o); });
     this.ctx = ctxId && byId.get(ctxId) || null;
     this.select([...keep].map((id) => byId.get(id)).filter(Boolean), true);
-    this.refreshPanels(); this.shadowDirty = this.needs = true;
+    this.refreshPanels(); this.shadowDirty = this.needs = this.detailDirty = true;
   }
   commit(initial = false) {
-    this.shadowDirty = this.needs = true;
+    this.shadowDirty = this.needs = this.detailDirty = true;
     this.history.length = this.hIndex + 1;
     this.history.push({ objs: this.state(), measures: this.measures.map((m) => ({ ...m })) });
     if (this.history.length > 80) this.history.shift();
@@ -265,13 +344,15 @@ export class Studio3D {
   async save(final = false) {
     if (!this.project || (!this.dirty && !final)) return;
     const pid = this.project.id, objs = this.history[this.hIndex]?.objs || this.state();
-    const gids = new Set(); const walk = (n) => { n.parts.forEach((p) => gids.add(p.gid)); n.children.forEach(walk); }; objs.forEach(walk);
+    const gids = new Set(), usedM = new Set([this.paintMat]); const walk = (n) => { n.parts.forEach((p) => { gids.add(p.gid); usedM.add(p.mat); }); n.children.forEach(walk); }; objs.forEach(walk);
+    const mats = this.mats.toJSON(usedM), usedT = new Set(mats.custom.map((d) => d.blob).filter(Boolean));
     const newG = [...gids].filter((g) => !this.savedGeos.has(g) && this.geos.has(g)).map((g) => { const a = this.geos.get(g).attributes, ix = this.geos.get(g).index;
-      return [`s3dg:${pid}:${g}`, { position: a.position.array, normal: a.normal?.array || null, uv: a.uv?.array || null, index: ix?.array || null, uvMetres: !!this.geos.get(g).userData.uvMetres }]; });
-    const newB = [...this.mats.blobs].filter(([t]) => !this.savedBlobs.has(t)).map(([t, b]) => [`s3dt:${pid}:${t}`, b]);
+      const u = this.geos.get(g).userData;
+      return [`s3dg:${pid}:${g}`, { position: a.position.array, normal: a.normal?.array || null, uv: a.uv?.array || null, index: ix?.array || null, uvMetres: !!u.uvMetres, back: u.back || null, lines: !!u.lines }]; });
+    const newB = [...this.mats.blobs].filter(([t]) => usedT.has(t) && !this.savedBlobs.has(t)).map(([t, b]) => [`s3dt:${pid}:${t}`, b]);
     if (newG.length || newB.length) { await store.setMany([...newG, ...newB]); newG.forEach(([k]) => this.savedGeos.add(k.split(':')[2])); newB.forEach(([k]) => this.savedBlobs.add(k.split(':')[2])); }
     const cam = { pos: this.camera.position.toArray(), target: this.controls.target.toArray(), ortho: this.camera === this.ortho, zoom: this.ortho.zoom };
-    await store.set(`s3d:${pid}`, { v: 1, objects: objs, mats: this.mats.toJSON(), settings: this.settings, measures: this.measures, cam, paintMat: this.paintMat });
+    await store.set(`s3d:${pid}`, { v: 1, objects: objs, mats, settings: this.settings, measures: this.measures, cam, paintMat: this.paintMat });
     this.project.updated = Date.now();
     // a hidden page can't render a reliable frame (pagehide/background save): keep the last thumbnail then
     if (!document.hidden && (final || !this.thumbAt || Date.now() - this.thumbAt > 8000)) { this.project.thumb = await this.thumbnail().catch(() => this.project.thumb); this.thumbAt = Date.now(); }
@@ -287,7 +368,8 @@ export class Studio3D {
     const gids = new Set(); const walk = (n) => { n.parts.forEach((p) => gids.add(p.gid)); n.children.forEach(walk); }; st.objects.forEach(walk);
     const list = [...gids], recs = await store.getMany(list.map((g) => `s3dg:${pid}:${g}`));
     list.forEach((gid, i) => { const r = recs[i]; if (!r) return; const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.BufferAttribute(r.position, 3)); if (r.normal) g.setAttribute('normal', new THREE.BufferAttribute(r.normal, 3)); else g.computeVertexNormals();
+      g.setAttribute('position', new THREE.BufferAttribute(r.position, 3)); if (r.normal) g.setAttribute('normal', new THREE.BufferAttribute(r.normal, 3)); else if (!r.lines) g.computeVertexNormals();
+      if (r.lines) g.userData.lines = true; if (r.back?.length) g.userData.back = r.back;
       if (r.uv) g.setAttribute('uv', new THREE.BufferAttribute(r.uv, 2)); if (r.index) g.setIndex(new THREE.BufferAttribute(r.index, 1));
       g.userData.uvMetres = !!r.uvMetres; this.regGeo(g, gid); this.savedGeos.add(gid); });
     Object.assign(this.settings, st.settings || {}); this.measures = st.measures || []; this.paintMat = st.paintMat || this.paintMat;
@@ -390,7 +472,13 @@ export class Studio3D {
 
   pickables() { const out = []; (this.ctx || this.world).traverseVisible((o) => { if (o.userData.part) out.push(o); }); return out; }
   ndc(e) { const r = this.canvas.getBoundingClientRect(); return new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); }
-  hit(e, objs = this.pickables()) { this.ray.setFromCamera(this.ndc(e), this.camera); return this.ray.intersectObjects(objs, false)[0] || null; }
+  hit(e, objs = this.pickables()) {
+    this.ray.setFromCamera(this.ndc(e), this.camera);
+    // edges are picked within ~6 px: convert that to world units at the orbit target's distance
+    const h = this.canvas.clientHeight || 600, d = this.camera.isOrthographicCamera ? 0 : this.camera.position.distanceTo(this.controls.target);
+    this.ray.params.Line.threshold = 6 * (this.camera.isOrthographicCamera ? (this.camera.top - this.camera.bottom) / this.camera.zoom / h : 2 * d * Math.tan(this.camera.fov * DEG / 2) / h);
+    return this.ray.intersectObjects(objs, false)[0] || null;
+  }
   ownerOf(mesh) { // the object at the current editing level that contains this part
     const root = this.ctx || this.world; let o = mesh; while (o && o.parent !== root) o = o.parent; return o?.userData.obj ? o : null;
   }
@@ -466,8 +554,11 @@ export class Studio3D {
   pullOp(e) {
     const h = this.hit(e); if (!h) return null;
     const mesh = h.object, owner = this.ownerOf(mesh); if (owner?.userData.locked) { toast('That object is locked'); return null; }
+    if (!mesh.isMesh) { toast('Edges have no faces to push or pull'); return null; }
     let g = mesh.geometry; if (g.attributes.position.count > 600000) { toast('This part is too detailed to push/pull'); return null; }
-    const tri = h.faceIndex, src = g.index ? soup(g.clone()) : g;
+    let tri = h.faceIndex, src = g.index ? soup(g.clone()) : g;
+    // imported faces with a separate back side: push/pull the front; the back side is dropped from the edited part
+    if (g.userData.back) { const r = withoutTris(g, new Set(g.userData.back), tri); if (r.tri < 0) { r.g.dispose(); toast('That’s the back of a face: push/pull it from the other side'); return null; } src = r.g; tri = r.tri; }
     const R = planarRegion(src, tri); if (!R) return null;
     // moving the face by d local units moves it M·n·d in the world: drag along that direction
     const dirW = R.normal.clone().applyMatrix3(new THREE.Matrix3().setFromMatrix4(mesh.matrixWorld)), unit = dirW.length() || 1, nW = dirW.normalize();
@@ -495,8 +586,9 @@ export class Studio3D {
     return op;
   }
   repeatPull(e) {
-    if (!this.lastPull) return; const h = this.hit(e); if (!h) return; const mesh = h.object, g = mesh.geometry.index ? soup(mesh.geometry.clone()) : mesh.geometry;
-    const out = pushPull(g, h.faceIndex, this.lastPull); if (!out) return; out.userData.uvMetres = true;
+    if (!this.lastPull) return; const h = this.hit(e); if (!h || !h.object.isMesh) return; const mesh = h.object; let g = mesh.geometry.index ? soup(mesh.geometry.clone()) : mesh.geometry, tri = h.faceIndex;
+    if (mesh.geometry.userData.back) { const r = withoutTris(mesh.geometry, new Set(mesh.geometry.userData.back), tri); if (r.tri < 0) return; g = r.g; tri = r.tri; }
+    const out = pushPull(g, tri, this.lastPull); if (!out) return; out.userData.uvMetres = true;
     mesh.userData.gid = this.regGeo(out); mesh.geometry = out; const o = this.ownerOf(mesh); if (o) o.userData.def = newGid(); this.commit(); toast(`Pulled ${this.fmt(Math.abs(this.lastPull))} again`);
   }
   regionHighlight(g, tris, mesh) {
@@ -542,7 +634,7 @@ export class Studio3D {
     const h = this.hit(e, this.allParts());
     if (!h) { const g = this.groundPoint(e); return g && this.snapV(g).toArray(); }
     // snap to the nearest corner of the face under the pointer (within 16 px)
-    const g = h.object.geometry, idx = g.index ? [0, 1, 2].map((k) => g.index.array[h.faceIndex * 3 + k]) : [0, 1, 2].map((k) => h.faceIndex * 3 + k);
+    const g = h.object.geometry, idx = h.object.isLineSegments ? [h.index, h.index + 1] : g.index ? [0, 1, 2].map((k) => g.index.array[h.faceIndex * 3 + k]) : [0, 1, 2].map((k) => h.faceIndex * 3 + k);
     const r = this.canvas.getBoundingClientRect(); let best = null, bd = 16;
     for (const i of idx) { const v = new THREE.Vector3().fromBufferAttribute(g.attributes.position, i).applyMatrix4(h.object.matrixWorld), s = v.clone().project(this.camera); const d = Math.hypot((s.x + 1) / 2 * r.width + r.left - e.clientX, (1 - s.y) / 2 * r.height + r.top - e.clientY); if (d < bd) { bd = d; best = v; } }
     return (best || h.point).toArray();
@@ -590,7 +682,7 @@ export class Studio3D {
 
   // painting
   paintTap(e) {
-    const h = this.hit(e, this.allParts()); if (!h) return;
+    const h = this.hit(e, this.allParts().filter((p) => !p.userData.line)); if (!h) return;
     this.paintPart(h.object, this.paintMat); this.commit();
   }
   paintPart(mesh, mid) {
@@ -599,9 +691,10 @@ export class Studio3D {
     // library textures are laid out in metres: give imported parts metre UVs (box projection) first
     if (this.mats.usesMetres(mid) && !mesh.geometry.userData.uvMetres) {
       const ws = new THREE.Vector3(); mesh.matrixWorld.decompose(new THREE.Vector3(), new THREE.Quaternion(), ws);
-      const g = boxUV(soup(mesh.geometry.clone()), ws.toArray()); g.userData.uvMetres = true; mesh.userData.gid = this.regGeo(g); mesh.geometry = g;
+      const back = mesh.geometry.userData.back; // soup keeps the triangle order, so the back-side list still applies
+      const g = boxUV(soup(mesh.geometry.clone()), ws.toArray()); g.userData.uvMetres = true; if (back) g.userData.back = back; mesh.userData.gid = this.regGeo(g); mesh.geometry = g;
     }
-    mesh.userData.mat = mid; mesh.material = this.mats.get(mid); if (owner) owner.userData.def = newGid();
+    mesh.userData.mat = mid; mesh.material = this.mats.get(mid, !!mesh.geometry.userData.back); if (owner) owner.userData.def = newGid();
     this.needs = true;
   }
 
@@ -683,13 +776,27 @@ export class Studio3D {
   }
   toLocalDelta(o, d) { const m = new THREE.Matrix3().setFromMatrix4(o.parent.matrixWorld).invert(); return d.clone().applyMatrix3(m); }
   setLock(v) { this.sel.forEach((o) => { o.userData.locked = v; }); this.attachGizmo(); this.commit(); }
-  setMaterialOnSel(mid) { this.sel.forEach((o) => o.traverse((x) => { if (x.userData.part) this.paintPart(x, mid); })); this.commit(); }
+  setMaterialOnSel(mid) { this.sel.forEach((o) => o.traverse((x) => { if (x.userData.part && !x.userData.line) this.paintPart(x, mid); })); this.commit(); }
 
   action(a, btn) {
     if (a === 'back') return this.app.showProjects('3d');
     if (a === 'undo') return this.undo();
     if (a === 'redo') return this.redo();
     if (a === 'rename') return this.rename();
+    if (a === 'more') return showMenu(this.q('.s3-menu'), [
+      { header: this.project?.name || 'Project' },
+      { label: 'Rename…', action: () => this.rename() },
+      { label: 'Duplicate', action: () => this.duplicateProject() },
+      { label: 'Save As…', action: () => this.saveAsProject() },
+      { sep: true },
+      { label: 'Import…', action: () => this.action('import', btn) },
+      { label: 'Export…', action: () => this.action('export', btn) },
+      { sep: true },
+      { label: 'Project Settings…', action: () => this.projectSettings() },
+      { label: 'Reset Camera', action: () => this.resetCamera() },
+      { sep: true },
+      { label: 'Delete Project…', danger: true, action: () => this.deleteProject() },
+    ], btn);
     if (a === 'import') return showMenu(this.q('.s3-menu'), [
       { header: 'Import into this scene' },
       { label: 'SketchUp model (.skp)', action: () => this.pickFile('.skp') },
@@ -706,6 +813,30 @@ export class Studio3D {
       { label: 'PNG image (2×)', action: () => this.exportAs('png') },
     ], btn);
   }
+  async duplicateProject(name) {
+    await this.save(true).catch(() => {});
+    try { const c = await store.duplicateProject(this.project.id, name); toast(`Created “${c.name}” in your 3D projects`); return c; }
+    catch (err) { console.error(err); toast('Could not duplicate — storage may be full'); return null; }
+  }
+  async saveAsProject() {
+    const { promptText } = await import('../editor.js'); const n = await promptText('Save As', `${this.project.name} copy`); if (!n) return;
+    const c = await this.duplicateProject(n); if (c) this.app.openProject(c.id);
+  }
+  async deleteProject() {
+    const p = this.project;
+    const ok = await modal(`<h2>Delete “${esc(p.name)}”?</h2><p>This permanently removes the 3D model, its imported geometry and textures from this iPad. It can’t be undone.</p>
+      <div class="actions"><button class="btn-secondary" data-close>Cancel</button><button class="btn-primary" data-close="yes" style="background:#ff6b6b;color:#fff">Delete</button></div>`);
+    if (ok !== 'yes') return;
+    this.discard = true; // closing must not save the project back
+    await this.app.showProjects('3d').catch(() => {});
+    await store.deleteProject(p.id); toast('Deleted'); this.app.projects.render();
+  }
+  resetCamera() { if (this.camera === this.ortho) this.useOrtho(false); this.viewBtn('iso'); this.dirty = true; this.queueSave(); toast('Camera reset'); }
+  projectSettings() {
+    const p = this.project;
+    modal(`<h2>Project Settings</h2><p class="muted">${esc(p.name)} · created ${new Date(p.created || Date.now()).toLocaleDateString()}</p>
+      <div class="s3-pane s3-pset"></div><div class="actions"><button class="btn-primary" data-close>Done</button></div>`, (box) => this.renderScene(box.querySelector('.s3-pset')));
+  }
   async rename() {
     const { promptText } = await import('../editor.js'); const n = await promptText('Rename Project', this.project.name);
     if (n) { this.project.name = n; this.q('.s3-title').textContent = n; await store.putProject(this.project); }
@@ -720,8 +851,12 @@ export class Studio3D {
     try {
       const res = await IO.importModel(this, file, ext, (m) => this.busy(m));
       if (!res) return;
-      const { object, note } = res; this.world.add(object); this.select([object]); this.applySettings(); this.viewBtn('fit'); this.commit();
-      toast(note || `Imported ${file.name}`, 3500);
+      const { object, note, warnings, hiddenCount } = res; this.world.add(object); this.select([object]); this.applySettings(); this.viewBtn('fit'); this.commit();
+      // say clearly what was left out instead of dropping it silently
+      if (warnings?.length) modal(`<h2>Imported “${esc(file.name)}”</h2><p>${esc(note || '')}</p><p><b>Please note</b>:</p><ul class="s3-warn">${warnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>${warnings.some((w) => w.includes('could not read')) ? '' : '<p class="muted">Every visible face, edge, group and component was imported.</p>'}<div class="actions">${hiddenCount ? '<button class="btn-secondary" data-close="show">Show hidden objects</button>' : ''}<button class="btn-primary" data-close>OK</button></div>`).then((v) => {
+        if (v !== 'show') return; object.traverse((o) => { if (o.userData.obj) o.visible = true; }); this.applySettings(); this.commit(); toast(`Showing ${hiddenCount} hidden object${hiddenCount > 1 ? 's' : ''}`);
+      });
+      else toast(note || `Imported ${file.name}`, 3500);
     } catch (err) { console.error(err); modal(`<h2>Couldn’t import “${esc(file.name)}”</h2><p>${esc(err.message || String(err))}</p><div class="actions"><button class="btn-primary" data-close>OK</button></div>`); }
     finally { this.busy(null); }
   }
@@ -743,20 +878,7 @@ export class Studio3D {
     if (this.tab === 'edit') this.renderEdit(pane);
     if (this.tab === 'scene') this.renderScene(pane);
   }
-  renderAdd(pane) {
-    const cats = [...new Set(FURNITURE.map((f) => f.cat))];
-    pane.innerHTML = `
-      <h4>Shapes <small>drag into the scene, or tap</small></h4><div class="s3-grid">${Object.entries(SHAPES).map(([k, s]) => `<button class="s3-item" data-add="shape:${k}"><i class="sh sh-${k}"></i><span>${s.name}</span></button>`).join('')}</div>
-      <h4>Room starter</h4><div class="s3-grid one"><button class="s3-item wide" data-add="room"><span>Add a furnished room (floor, walls, window, sofa…)</span></button></div>
-      ${cats.map((c) => `<h4>${c}</h4><div class="s3-grid">${FURNITURE.filter((f) => f.cat === c).map((f) => `<button class="s3-item" data-add="furn:${f.id}"><i class="fu">${f.name[0]}</i><span>${f.name}</span></button>`).join('')}</div>`).join('')}
-      <h4>Materials <small>tap to paint the selection, or drag onto a part</small></h4>
-      <div class="s3-swatches">${LIBRARY.map((m) => `<button class="s3-sw${m.id === this.paintMat ? ' on' : ''}" data-mat="${m.id}" title="${m.name}"><img src="${swatchURL(m.id)}" alt=""><span>${m.name}</span></button>`).join('')}
-        <label class="s3-sw custom" title="Custom colour"><input type="color" value="#7aa2ff"><span>Custom</span></label></div>`;
-    pane.querySelectorAll('[data-add],[data-mat]').forEach((b) => this.bindLibDrag(b));
-    pane.querySelector('input[type=color]').addEventListener('change', (e) => {
-      const id = `col:${e.target.value}`; if (!this.mats.custom.has(id)) this.mats.add({ id, name: `Colour ${e.target.value}`, color: e.target.value, rough: .7 }); this.chooseMat(id);
-    });
-  }
+  renderAdd(pane) { renderLibrary(this, pane); }
   chooseMat(mid) {
     this.paintMat = mid; this.q('.s3-pane').querySelectorAll('.s3-sw').forEach((s) => s.classList.toggle('on', s.dataset.mat === mid));
     if (this.sel.length) { this.setMaterialOnSel(mid); toast(`Painted ${this.sel.length > 1 ? `${this.sel.length} objects` : `“${this.sel[0].name}”`}`); }
@@ -764,7 +886,7 @@ export class Studio3D {
   }
   bindLibDrag(btn) {
     btn.addEventListener('pointerdown', (e) => {
-      if (e.button) return; e.preventDefault(); try { btn.setPointerCapture(e.pointerId); } catch { /* not capturable */ }
+      if (e.button) return; if (e.pointerType !== 'touch') e.preventDefault(); try { btn.setPointerCapture(e.pointerId); } catch { /* not capturable */ }
       const sx = e.clientX, sy = e.clientY, spec = btn.dataset.add, mat = btn.dataset.mat; let ghost = null, over = false, lastHit = null;
       const move = (ev) => {
         if (!ghost && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 10) return;
@@ -777,6 +899,7 @@ export class Studio3D {
       };
       const up = (ev) => {
         btn.removeEventListener('pointermove', move); btn.removeEventListener('pointerup', up); btn.removeEventListener('pointercancel', up);
+        if (ev.type === 'pointercancel') { if (ghost) this.helpers.remove(ghost); this.canvas.style.cursor = ''; this.needs = true; return; } // the panel scrolled instead
         if (mat) { if (lastHit) { this.paintMat = mat; this.paintPart(lastHit.object, mat); this.commit(); } else if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 10) this.chooseMat(mat); this.setTool(this.tool); return; }
         if (ghost) { this.helpers.remove(ghost); if (over && ev.type === 'pointerup') { this.addObject(ghost, ghost.position.clone()); this.hint('Placed. Use Move, Rotate or the Edit tab to adjust it.'); } return; }
         if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 10) { const o = this.libObject(spec); if (!o) return; const r = this.canvas.getBoundingClientRect(); const c = this.dropPoint({ clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }, o) || new THREE.Vector3(); this.addObject(o, c); }
@@ -787,7 +910,8 @@ export class Studio3D {
   libObject(spec) {
     if (spec === 'room') { this.makeRoom(); this.applySettings(); this.viewBtn('fit'); this.commit(); toast('Added a room. Tap anything to edit it.'); return null; }
     const [t, k] = spec.split(':');
-    return t === 'shape' ? this.shapeObject(k, SHAPES[k].p, k === 'rect' || k === 'circle' ? 'c-white' : 'c-white') : this.furnitureObject(k);
+    if (t === 'pre') return this.presetObject(k);
+    return t === 'shape' ? this.shapeObject(k, SHAPES[k].p, 'c-white') : this.furnitureObject(k);
   }
   dropPoint(e, obj) {
     const h = this.hit(e, this.allParts().filter((m) => { let o = m; while (o) { if (o === obj) return false; o = o.parent; } return true; }));
@@ -830,13 +954,15 @@ export class Studio3D {
     const o = s[0], one = s.length === 1, box = this.worldBox(s), size = box.getSize(new THREE.Vector3());
     const num = (k, v, unit = 'm', step = .01) => `<label class="s3-num"><span>${k}</span><input type="number" step="${step}" value="${+v.toFixed(unit === '°' ? 1 : 3)}" data-f="${k}"><em>${unit}</em></label>`;
     const sh = one && o.userData.shape && (o.userData.kind === 'shape') ? SHAPES[o.userData.shape.type] : null;
+    const pre = one && o.userData.kind === 'preset' && o.userData.shape?.preset ? PRESET.get(o.userData.shape.preset) : null;
     const mats = new Map(); s.forEach((x) => x.traverse((p) => { if (p.userData.part) mats.set(p.userData.mat, (mats.get(p.userData.mat) || 0) + 1); }));
     pane.innerHTML = `
-      ${one ? `<label class="s3-name"><input type="text" value="${esc(o.name)}" data-name></label><p class="s3-sub">${{ shape: 'Shape', furniture: 'Furniture', import: 'Imported model', group: 'Group', rect: 'Rectangle', solid: 'Solid' }[o.userData.kind] || 'Object'}${this.countLinked(o) > 1 ? ` · linked copy ×${this.countLinked(o)}` : ''}${o.userData.locked ? ' · locked' : ''}</p>` : `<p class="s3-sub"><b>${s.length} objects selected</b></p>`}
+      ${one ? `<label class="s3-name"><input type="text" value="${esc(o.name)}" data-name></label><p class="s3-sub">${{ shape: 'Shape', furniture: 'Furniture', preset: 'Preset', import: 'Imported model', group: 'Group', rect: 'Rectangle', solid: 'Solid' }[o.userData.kind] || 'Object'}${this.countLinked(o) > 1 ? ` · linked copy ×${this.countLinked(o)}` : ''}${o.userData.locked ? ' · locked' : ''}</p>` : `<p class="s3-sub"><b>${s.length} objects selected</b></p>`}
       <h4>Position</h4><div class="s3-row3">${one ? num('X', o.position.x) + num('Y', o.position.y) + num('Z', o.position.z) : num('X', box.min.x) + num('Y', box.min.y) + num('Z', box.min.z)}</div>
       ${one ? `<h4>Rotation</h4><div class="s3-row3">${num('RX', o.rotation.x / DEG, '°', 1)}${num('RY', o.rotation.y / DEG, '°', 1)}${num('RZ', o.rotation.z / DEG, '°', 1)}</div>` : ''}
       <h4>Size <small>(world)</small></h4><div class="s3-row3">${num('W', size.x)}${num('H', size.y)}${num('D', size.z)}</div>
       ${sh ? `<h4>${sh.name} settings</h4><div class="s3-row3">${Object.entries(o.userData.shape.p).map(([k, v]) => num(PARAM_LABELS[k] || k, v, k === 'n' ? '' : 'm', k === 'n' ? 1 : .01).replace(`data-f="${PARAM_LABELS[k] || k}"`, `data-p="${k}"`)).join('')}</div>` : ''}
+      ${pre ? `<h4>Dimensions <small>rebuilds the model to size</small></h4><div class="s3-row3">${Object.entries(o.userData.shape.p).map(([k, v]) => { const L = { w: 'Width', h: 'Height', d: 'Depth', ...EXTRA_LABELS }[k] || PARAM_LABELS[k] || k; return num(L, v, k === 'n' ? '' : 'm', k === 'n' ? 1 : .01).replace(`data-f="${L}"`, `data-pp="${k}"`); }).join('')}</div>` : ''}
       <h4>Material</h4><div class="s3-matlist">${[...mats.keys()].slice(0, 12).map((m) => `<span class="s3-chip"><i style="background:${this.mats.desc(m).color || '#ccc'}"></i>${esc(this.mats.desc(m).name || m)}</span>`).join('')}${mats.size > 12 ? `<span class="s3-chip">+${mats.size - 12} more</span>` : ''}</div>
       <p class="s3-tip">Change it from Add › Materials (tap a swatch) or with the Paint tool.</p>
       <h4>Arrange</h4><div class="s3-btns">
@@ -849,6 +975,7 @@ export class Studio3D {
     pane.querySelector('[data-name]')?.addEventListener('change', (e) => { o.name = e.target.value || o.name; this.commit(); });
     pane.querySelectorAll('[data-f]').forEach((inp) => inp.addEventListener('change', () => this.numEdit(inp.dataset.f, parseFloat(inp.value))));
     pane.querySelectorAll('[data-p]').forEach((inp) => inp.addEventListener('change', () => this.shapeEdit(o, inp.dataset.p, parseFloat(inp.value))));
+    pane.querySelectorAll('[data-pp]').forEach((inp) => inp.addEventListener('change', () => this.presetEdit(o, inp.dataset.pp, parseFloat(inp.value))));
     pane.querySelectorAll('[data-e]').forEach((b) => b.addEventListener('click', () => ({ dup: () => this.duplicate(), del: () => this.remove(), group: () => this.group(), ungroup: () => this.ungroup(), floor: () => this.dropToFloor(), unique: () => this.makeUnique(), lock: () => this.setLock(!s.every((x) => x.userData.locked)), hide: () => { s.forEach((x) => { x.visible = false; }); this.select([]); this.commit(); }, focus: () => this.focusSel() })[b.dataset.e]()));
     pane.querySelectorAll('[data-al]').forEach((b) => b.addEventListener('click', () => { const [a, w] = b.dataset.al.split(':'); this.align(a, w); }));
     pane.querySelectorAll('[data-dist]').forEach((b) => b.addEventListener('click', () => this.distribute(b.dataset.dist)));
