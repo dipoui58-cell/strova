@@ -64,6 +64,7 @@ export const store = {
 
   async deleteProject(id) {
     const p = await this.getProject(id);
+    if (p?.kind === '3d') { await this.delPrefix(`s3d:${id}`); await this.delPrefix(`s3dg:${id}:`); await this.delPrefix(`s3dt:${id}:`); }
     await tx(['projects', 'layers', 'strokes'], 'readwrite', (t) => {
       t.objectStore('projects').delete(id);
       for (const l of p?.layers || []) t.objectStore('layers').delete(`${id}:${l.id}`);
@@ -76,6 +77,14 @@ export const store = {
   putSnapshot(rec) { return tx(['snapshots'], 'readwrite', (t) => t.objectStore('snapshots').put(rec, rec.key)); },
   async listSnapshots(projectId) { const d = await db(); return req(d.transaction('snapshots').objectStore('snapshots').index('project').getAll(projectId)); },
   deleteSnapshot(key) { return tx(['snapshots'], 'readwrite', (t) => t.objectStore('snapshots').delete(key)); },
+
+  // 3D Studio: a project's scene lives in kv under `s3d:<id>`, its geometry chunks under `s3dg:<id>:<gid>` and imported
+  // texture images under `s3dt:<id>:<tid>` (written once, never rewritten: autosave stays small).
+  setMany(entries) { return tx(['kv'], 'readwrite', (t) => { const s = t.objectStore('kv'); for (const [k, v] of entries) s.put(v, k); }); },
+  async getMany(keys) { const d = await db(), s = d.transaction('kv').objectStore('kv'); return Promise.all(keys.map((k) => req(s.get(k)))); },
+  async keys(prefix) { const d = await db(); return req(d.transaction('kv').objectStore('kv').getAllKeys(IDBKeyRange.bound(prefix, prefix + '\uffff'))); },
+  delMany(keys) { return tx(['kv'], 'readwrite', (t) => { const s = t.objectStore('kv'); for (const k of keys) s.delete(k); }); },
+  delPrefix(prefix) { return tx(['kv'], 'readwrite', (t) => t.objectStore('kv').delete(IDBKeyRange.bound(prefix, prefix + '\uffff'))); },
 
   async get(key, def) { const d = await db(); const v = await req(d.transaction('kv').objectStore('kv').get(key)); return v === undefined ? def : v; },
   set(key, val) { return tx(['kv'], 'readwrite', (t) => t.objectStore('kv').put(val, key)); },

@@ -19,10 +19,22 @@ const ICON = {
   layers: '<path d="m12 2 10 5-10 5L2 7Z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/>',
   coach: '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/><circle cx="9" cy="9" r="2"/>',
   stamp: '<path d="M9.5 4.5a2.5 2.5 0 0 1 5 0c0 1.6-1.2 2.4-1.2 4.2V11H18a2 2 0 0 1 2 2v2H4v-2a2 2 0 0 1 2-2h4.7V8.7c0-1.8-1.2-2.6-1.2-4.2Z"/><path d="M5 18.5h14"/>',
+  cube: '<path d="M12 2.5 20.5 7v10L12 21.5 3.5 17V7Z"/><path d="M3.5 7 12 11.5 20.5 7M12 11.5v10"/>',
+  move3d: '<path d="M12 3v18M3 12h18"/><path d="m9 6 3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   scatter: '<circle cx="6" cy="7" r="2"/><circle cx="16" cy="5" r="1.5"/><circle cx="11" cy="13" r="2.5"/><circle cx="18" cy="15" r="1.8"/><circle cx="6" cy="18" r="1.4"/>',
 };
-export const APP_VERSION = '2.5';
+export const APP_VERSION = '2.6';
 export const RELEASES = [
+  { version: '2.6', date: '2026-12-12', tagline: 'Strova 3D Studio: build rooms, furniture and models next to your drawings.', items: [
+    { tag: 'NEW', icon: 'cube', title: 'Strova 3D Studio', desc: 'A second workspace beside the Drawing Studio. Switch with “Drawing Studio | 3D Studio” on the Projects screen. Your drawings, brushes and projects are unchanged.' },
+    { tag: 'NEW', icon: 'import', title: 'Open & save SketchUp files', desc: 'Open .skp files from SketchUp 3 to 2026, with groups, components, materials and textures. Edit them and export a real .skp (SketchUp 2017 format, which opens in SketchUp 2017 and newer). Powered by the open-source OpenSKP library, on your device.' },
+    { tag: 'NEW', icon: 'move3d', title: 'Model like SketchUp', desc: 'Draw a rectangle and Push/Pull it into a solid. Move, rotate, scale, duplicate, group and align. Measure with the tape, and snap to the grid and to 15° steps. Undo and redo everything.' },
+    { tag: 'NEW', icon: 'stamp', title: 'Furniture, shapes & materials', desc: 'Drag in 29 furniture and décor pieces, 15 basic shapes and 40 colours and textures (wood, tiles, marble, brick, fabric, metal, glass…), or start from a furnished room.' },
+    { tag: 'NEW', icon: 'sun', title: 'Light & realistic preview', desc: 'Time-of-day sun with soft shadows, a realistic reflections mode, 3D/Top/Front/Side views and a parallel camera.' },
+    { tag: 'NEW', icon: 'layers', title: 'Export anywhere', desc: 'SketchUp .skp, GLB, OBJ (with .mtl and textures), STL for 3D printing and high-resolution PNG. Also imports GLB, OBJ and STL. It saves automatically and works offline.' },
+    { tag: 'NOTE', icon: 'shield', title: 'What SketchUp import keeps', desc: 'Faces, groups, components, materials, textures and hidden objects. Loose lines without faces, dimensions, text, section planes, scenes and tags/layers are not brought in yet.' },
+  ] },
   { version: '2.5', date: '2026-12-06', tagline: 'Realistic Pencil Engine Update: graphite that feels like a real pencil.', items: [
     { tag: 'NEW', icon: 'pencil', title: 'Realistic Pencil Engine Update', desc: 'Graphite pencils are rebuilt from the engine up: light-to-dark pressure, tilt shading, real paper tooth and gradual buildup that never turns into flat digital black.' },
     { tag: 'NEW', icon: 'sparkle', title: 'True tilt shading', desc: 'Lay Apple Pencil on its side for wide, soft-edged shading that follows the lead, even on a rotated or flipped canvas.' },

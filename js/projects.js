@@ -17,8 +17,17 @@ export class Projects {
   constructor(app) {
     this.app = app; this.view = 'grid'; this.query = ''; this.section = 'projects'; this.urls = [];
     $('#btn-new').setAttribute('data-menu-anchor', '');
-    $('#btn-new').onclick = () => { const m = $('#new-menu'); m.hidden = !m.hidden; };
-    document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.new-wrap')) $('#new-menu').hidden = true; });
+    this.ws = 'draw'; store.get('workspace', 'draw').then((w) => { if (w !== this.ws) this.setWorkspace(w); });
+    $('#btn-new').onclick = () => { const m = $(this.ws === '3d' ? '#new-menu-3d' : '#new-menu'); m.hidden = !m.hidden; };
+    document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.new-wrap')) { $('#new-menu').hidden = true; $('#new-menu-3d').hidden = true; } });
+    $$('#ws-switch [data-ws]').forEach((b) => b.addEventListener('click', () => this.setWorkspace(b.dataset.ws)));
+    $$('#new-menu-3d [data-new3d]').forEach((b) => b.addEventListener('click', () => { $('#new-menu-3d').hidden = true; b.dataset.new3d === 'import' ? $('#file-3d').click() : this.create3d(b.dataset.new3d); }));
+    $('#file-3d').addEventListener('change', async (ev) => {
+      const f = ev.target.files[0]; ev.target.value = ''; if (!f) return;
+      if (!/\.(skp|glb|gltf|obj|stl|zip)$/i.test(f.name)) return toast('Choose a .skp, .glb, .gltf, .obj (or .obj .zip) or .stl file');
+      const id = await this.create3d('empty', f.name.replace(/\.[^.]+$/, ''), false);
+      await this.app.openProject(id); this.app.studio?.importFile(f);
+    });
     $$('#new-menu [data-preset]').forEach((b) => b.addEventListener('click', () => { $('#new-menu').hidden = true; this.create(b.dataset.preset); }));
     $('#new-menu [data-import-project]').addEventListener('click', () => { $('#new-menu').hidden = true; $('#file-project').click(); });
     $('#file-project').addEventListener('change', async (ev) => {
@@ -47,6 +56,22 @@ export class Projects {
     this.render();
   }
 
+  setWorkspace(ws) {
+    this.ws = ws === '3d' ? '3d' : 'draw'; store.set('workspace', this.ws);
+    $$('#ws-switch [data-ws]').forEach((b) => b.classList.toggle('active', b.dataset.ws === this.ws));
+    $('#proj-empty').innerHTML = this.ws === '3d' ? 'No 3D models yet. Tap <b>New Project</b> for an empty scene or a furnished room, or open a SketchUp file.' : 'No projects yet. Tap <b>New Project</b> to start.';
+    this.render();
+  }
+
+  async create3d(template = 'empty', name = null, open = true) {
+    const all = (await store.listProjects()).filter((p) => p.kind === '3d');
+    const id = crypto.randomUUID ? crypto.randomUUID() : String(Date.now());
+    const p = { id, kind: '3d', name: name || (template === 'room' ? `Room ${all.length + 1}` : `3D Model ${all.length + 1}`), w: 0, h: 0, layers: [], created: Date.now(), updated: Date.now(), template };
+    await store.putProject(p);
+    if (open) this.app.openProject(id);
+    return id;
+  }
+
   async render() {
     const body = $('#projects-body'), other = $('#settings-body');
     if (this.section === 'settings') { body.hidden = true; other.hidden = false; return this.renderSettings(other); }
@@ -56,7 +81,7 @@ export class Projects {
     body.hidden = false; other.hidden = true;
 
     this.urls.forEach(URL.revokeObjectURL); this.urls = [];
-    let list = await store.listProjects();
+    let list = (await store.listProjects()).filter((p) => (this.ws === '3d') === (p.kind === '3d'));
     if (this.query) list = list.filter((p) => p.name.toLowerCase().includes(this.query));
     const recentRow = $('#recent-row'), grid = $('#proj-grid');
     const showRecentRow = this.section === 'projects' && !this.query;
@@ -73,14 +98,14 @@ export class Projects {
     const c = document.createElement('div'); c.className = 'card';
     let src = '';
     if (p.thumb) { src = URL.createObjectURL(p.thumb); this.urls.push(src); }
-    c.innerHTML = `<div class="thumb">${src ? `<img src="${src}" alt="">` : ''}</div>
+    c.innerHTML = `<div class="thumb">${src ? `<img src="${src}" alt="">` : ''}${p.kind === '3d' ? '<span class="badge3d">3D</span>' : ''}</div>
       <div class="meta"><div><b>${esc(p.name)}</b><small>${relTime(p.updated)}</small></div>
       <button class="del" data-menu-anchor aria-label="Project options"><svg><use href="#i-more"/></svg></button></div>`;
     c.addEventListener('click', (e) => { if (!e.target.closest('.del')) this.app.openProject(p.id); });
     c.querySelector('.del').onclick = (e) => {
       e.stopPropagation();
       showMenu($('#more-menu'), [
-        { header: `${p.w} × ${p.h}` },
+        { header: p.kind === '3d' ? '3D model' : `${p.w} × ${p.h}` },
         { label: 'Open', action: () => this.app.openProject(p.id) },
         { label: 'Rename', action: () => this.rename(p) },
         { label: 'Delete', danger: true, action: () => this.remove(p) },

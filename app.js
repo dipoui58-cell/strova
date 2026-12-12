@@ -26,7 +26,7 @@ function showUpdateBanner() {
   b.innerHTML = '<span>A new version of Strova is ready</span><button>Reload</button>';
   b.querySelector('button').onclick = async () => {
     b.querySelector('button').disabled = true;
-    try { await app.editor?.save?.(); } catch { /* reload anyway */ }
+    try { await app.editor?.save?.(); await app.studio?.save?.(true); } catch { /* reload anyway */ }
     location.reload();
   };
   document.body.append(b);
@@ -38,8 +38,10 @@ const app = {
 
   show(id) { $$('.screen').forEach((s) => s.classList.toggle('active', s.id === `screen-${id}`)); this.screen = id; },
 
-  async showProjects() {
+  async showProjects(ws) {
     if (this.editor?.project) await this.editor.close();
+    if (this.studio?.project) await this.studio.close();
+    if (ws) this.projects.setWorkspace(ws);
     this.show('projects');
     this.projects.render();
     history.replaceState(null, '', '#projects');
@@ -54,7 +56,24 @@ const app = {
     return this.editor;
   },
 
+  // 3D Studio: three.js and the studio load only when a 3D project is first opened.
+  async getStudio() {
+    if (!this.studio) { const { Studio3D } = await import('./js/s3d/studio.js'); this.studio = new Studio3D(this); }
+    return this.studio;
+  },
+
   async openProject(id) {
+    const p = await store.getProject(id);
+    if (p?.kind === '3d') {
+      if (this.editor?.project) await this.editor.close();
+      let st; try { st = await this.getStudio(); } catch (e) { console.error(e); toast('3D Studio needs WebGL — update Safari'); return this.showProjects(); }
+      if (st.project) await st.close();
+      this.show('studio3d');
+      if (!(await st.open(id))) { this.showProjects(); return; }
+      history.replaceState(null, '', `#p/${id}`);
+      return;
+    }
+    if (this.studio?.project) await this.studio.close();
     const ed = await this.getEditor();
     if (ed.project) await ed.close();
     this.show('editor');
@@ -79,8 +98,11 @@ $('#btn-signin').onclick = () => modal(`<h2>Sign in</h2>
   .then(() => $('#btn-get-started').click());
 
 // Save when the app is backgrounded (home gesture / app switcher).
-document.addEventListener('visibilitychange', () => { if (document.hidden && app.editor?.project) { clearTimeout(app.editor.saveTimer); app.editor.save(); } });
-addEventListener('pagehide', () => { if (app.editor?.project) app.editor.save(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && app.editor?.project) { clearTimeout(app.editor.saveTimer); app.editor.save(); }
+  if (document.hidden && app.studio?.project) { clearTimeout(app.studio.saveTimer); app.studio.save(true); }
+});
+addEventListener('pagehide', () => { if (app.editor?.project) app.editor.save(); if (app.studio?.project) app.studio.save(true); });
 
 (async () => {
   const onboarded = await store.get('onboarded', false);

@@ -358,3 +358,84 @@ Graphite pencils were rebuilt in the engine itself, not just retuned presets:
 
   Repeated strokes approach the ceiling smoothly, and a lighter grade never lightens darker graphite.
 - **Distinct grades:** hardness, paper tooth, flakes, grain, pressure curve and tilt width now vary from 4H to 8B. The mechanical, clutch, sketch, shading, stick, woodless, powder and charcoal pencils get their own ceilings. Brush Studio has new *Graphite darkness* and *Graphite flakes* sliders.
+
+## Version 2.6: Strova 3D Studio
+
+Strova now has two workspaces, the **Drawing Studio** (unchanged) and the new **3D Studio**. Switch between them with *Drawing Studio | 3D Studio* on the Projects screen or in the 3D Studio's top bar. Drawing projects, brushes and settings are untouched. A 3D project is a normal project record with `kind: '3d'`.
+
+### Technology (all free and open source, all on the device)
+
+| Library | Version | Licence | Used for |
+|---|---|---|---|
+| [three.js](https://github.com/mrdoob/three.js) | r187 | MIT | rendering, camera and transform controls, GLB/OBJ/STL loaders and exporters |
+| [OpenSKP](https://github.com/iamahsanmehmood/openskp) (`openskp` on npm) | 1.8.0 | MIT | reading and writing SketchUp `.skp` files |
+| fflate, flatbuffers, earcut | — | MIT / Apache-2.0 / ISC | dependencies of OpenSKP |
+
+The libraries are vendored in `vendor/` (see `vendor/*/README.md`). The npm integrity hashes were checked, and bare imports were rewritten to relative paths.
+
+There is no server, account or paid API. The 3D engine loads only when a 3D project is opened. Its renderer and GPU memory are released when you leave. SketchUp parsing runs in a Web Worker that is terminated after each import or export.
+
+### SketchUp (.skp) support
+
+We tested OpenSKP before building on it:
+
+- **Import:** a real 50 MB SketchUp 2026 file (`{26.2.243}`) opened in 3.5 s. It has 3,382 objects, 633,556 unique triangles, 60 materials and 14 textures.
+- **Edit and export:** after moving a rack and pushing/pulling a part, the file was exported as `.skp`.
+- **Read-back check:** the exported file reopened with OpenSKP with:
+  - identical bounds;
+  - the same 2,504 objects and 14 textures;
+  - the moved object in its new place.
+
+  Every export repeats this read-back check automatically.
+
+**Not yet verified in SketchUp itself.** SketchUp isn't installed on the development machine, so no exported file has been opened in SketchUp yet. Opening the exported files in SketchUp is the last remaining check.
+
+| | Import (.skp → Strova) | Export (Strova → .skp) |
+|---|---|---|
+| Versions | SketchUp 3 – 2026 | SketchUp 2017 format (`{17.0.1}`), which opens in SketchUp 2017 and every newer release |
+| Faces & geometry | ✔ (triangulated meshes, shared per component) | ✔ as real SketchUp faces: coplanar triangles are merged back into polygons with holes; curved surfaces get soft and smooth edges |
+| Groups / components | ✔ hierarchy, names, placements | ✔ identical subtrees become one shared component, others become groups |
+| Materials / colours / opacity | ✔ | ✔ (both sides of each face are painted) |
+| Textures & texture positioning | ✔ | ✔ |
+| Hidden objects / hidden tags | ✔ (stay hidden) | ✔ |
+| Loose edges (lines without faces), construction guides | ✘ not imported | ✘ |
+| Dimensions, text, section planes | ✘ | ✘ |
+| Scenes (pages), styles, tags/layers as a list | ✘ | ✘ |
+| Dynamic components / attributes, edge styles | ✘ | ✘ |
+| Very large files | limited by device memory (OpenSKP needs roughly 20× the file size during parsing) | 2017 classic files are uncompressed, so exports can be larger than a 2021+ original |
+
+Faces SketchUp can't store, such as zero-area slivers, are skipped and counted in the export message. Objects with nothing SketchUp can store are left out, and the export message reports them too. Strova never relabels another format as `.skp`: every `.skp` comes from OpenSKP's writer.
+
+### 3D Studio features
+
+- **Tools:** Select (V), Move (M), Rotate (Q), Scale (S) gizmos, Push/Pull (P), Rectangle (R), Measure/tape (T), Paint (B) and Orbit (O).
+  - Snap to the grid (1 cm – 50 cm) and to 15° angles.
+  - Arrow keys nudge the selection (Shift+↑/↓ moves it vertically).
+  - Shortcuts: ⌘Z / ⇧⌘Z undo/redo, ⌘D duplicate, ⌘G / ⇧⌘G group/ungroup, ⌘A select all, Delete, F to focus, Esc to leave a group.
+- **Push/Pull:** drag any flat face. Neighbouring perpendicular faces stretch with it, and open edges get new walls, so a rectangle becomes a closed solid. Tap a face to repeat the last distance. Editing a shared (component) object makes it unique.
+- **Hierarchy:** double-tap a group to edit inside it, shown with a breadcrumb. The Objects tab shows the outliner with show/hide, lock and rename. Duplicates share geometry, like components.
+- **Library:**
+  - 15 shapes: box, rounded box, cylinder, cone, sphere, pyramid, wedge, torus, tube, arch, stairs, wall, floor, rectangle, circle.
+  - 29 procedural furniture and décor pieces in 10 categories.
+  - 40 materials, made of colours, procedural textures (woods, tiles, stone, fabric and more) and metals, glass and mirror.
+  - A furnished room starter.
+  - Drag items into the scene or tap them.
+- **Edit panel:** exact position, rotation and world size, live shape parameters, duplicate, delete, group, ungroup, make unique, drop to floor, lock, hide, and align/distribute for several objects.
+- **Scene panel:** time-of-day sun and sun direction, shadows, a realistic mode with image-based reflections, light/sky/dark backgrounds, grid, metric or imperial units, snap step, measurements and model statistics.
+- **Camera:** orbit, pan, zoom with touch, Apple Pencil, mouse or trackpad. 3D/Top/Front/Side views, Fit all, and perspective or parallel projection.
+- **Import:** `.skp`, `.glb`, `.gltf` (embedded), `.obj` (or a `.zip` with `.obj` + `.mtl` + textures) and `.stl`. OBJ and STL files in millimetres are converted automatically.
+- **Export:** `.skp`, `.glb`, `.obj` (zip with `.mtl` and textures), `.stl`, and PNG at 2× resolution or more.
+- **Saving:** automatic and offline. The scene is stored in IndexedDB (kv `s3d:<id>`), geometry in chunks written once (`s3dg:<id>:<gid>`), and imported textures as images (`s3dt:<id>:<tid>`). Unused chunks are garbage-collected when the project closes, and deleting a project removes all of them.
+
+### Performance notes
+
+- The scene renders only on demand.
+- Shadows are redrawn only when the model changes, not while orbiting.
+- The pixel ratio is capped (1.75 on iPad, 2 on Mac), and the shadow map is 2048 px on iPad and 4096 px on Mac.
+- Repeated SketchUp components share one GPU geometry.
+- Measured on a Mac with the 50 MB test model:
+  - the browser heap is about 140 MB after import;
+  - a frame takes 11–20 ms;
+  - an undo snapshot takes 7 ms;
+  - autosave takes about 130 ms;
+  - a SketchUp export takes about 6 s.

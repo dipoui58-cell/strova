@@ -108,6 +108,7 @@
   <main class="projects-main" data-scroll>
     <header class="projects-head">
       <h1 id="projects-title">Projects</h1>
+      <div class="seg ws-switch" id="ws-switch"><button class="active" data-ws="draw">Drawing Studio</button><button data-ws="3d">3D Studio</button></div>
       <div class="head-actions">
         <label class="search" id="search-wrap"><input id="search" type="search" placeholder="Search projects" autocomplete="off"><svg><use href="#i-search"/></svg></label>
         <button class="circle-btn" id="btn-proj-more" aria-label="More"><svg><use href="#i-more"/></svg></button>
@@ -121,6 +122,12 @@
             <button data-preset="custom"><span class="pv dashed" style="aspect-ratio:1"></span><b>Custom</b><small>Any size</small></button>
             <button data-import-project><span class="pv dashed" style="aspect-ratio:1"></span><b>Open .strova</b><small>Project file</small></button>
           </div>
+          <div class="popover" id="new-menu-3d" hidden>
+            <button data-new3d="empty"><span class="pv cube"></span><b>Empty scene</b><small>Start from scratch</small></button>
+            <button data-new3d="room"><span class="pv cube room"></span><b>Room starter</b><small>Floor, walls &amp; furniture</small></button>
+            <button data-new3d="import"><span class="pv dashed" style="aspect-ratio:1"></span><b>Open a model</b><small>SketchUp .skp, GLB, OBJ, STL</small></button>
+          </div>
+          <input type="file" id="file-3d" hidden>
         </div>
       </div>
     </header>
