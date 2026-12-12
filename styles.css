@@ -915,3 +915,6 @@ input[type=range]::-webkit-slider-thumb { width: 20px; height: 20px; margin-top:
 .s3-room.r-shop-empty i { background: linear-gradient(160deg, #f6f6f6 0 55%, #b4b3ae 55%); }
 .s3-help { margin: 8px 0 4px; padding-left: 20px; display: grid; gap: 10px; } .s3-help li b { display: block; font-size: 14px; } .s3-help li span { font-size: 13px; color: var(--dim); line-height: 1.45; }
 @media (max-width: 900px) { .s3-quick { right: 10px; top: calc(70px + var(--safe-t)); } .s3-easy .s3-side { top: calc(128px + var(--safe-t)); } }
+
+.s3-tags { margin: 4px 0 2px; } .s3-tags-h { display: flex; gap: 6px; align-items: center; width: 100%; padding: 6px 8px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); text-align: left; }
+.s3-tags-h small { font-weight: 600; } .s3-tag .ic { font-size: 13px; color: var(--accent); } .s3-tag.off .ic { color: var(--dim); }

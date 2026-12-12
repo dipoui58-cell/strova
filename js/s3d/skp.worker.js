@@ -43,7 +43,7 @@ function importSkp(id, bytes) {
   const transfer = new Set(), add = (a) => { if (a?.buffer) transfer.add(a.buffer); return a; };
   const resources = sc.meshResources.map((r) => ({
     id: r.id, name: r.definitionName,
-    prims: r.primitives.map((p) => ({ position: add(p.positions), normal: add(p.normals), uv: add(p.uvs), index: add(p.indices), mat: p.materialIndex, back: p.backTriangles?.length ? add(p.backTriangles) : null })),
+    prims: r.primitives.map((p) => ({ position: add(p.positions), normal: add(p.normals), uv: add(p.uvs), index: add(p.indices), mat: p.materialIndex, layer: p.layerId != null ? (raw.layerIdToName?.get(p.layerId) ?? '') : '', back: p.backTriangles?.length ? add(p.backTriangles) : null })),
   }));
   // loose edges (lines without faces) as line segments, metres, same axes as the meshes
   const curves = (sc.curveResources || []).map((r) => {
@@ -62,7 +62,7 @@ function importSkp(id, bytes) {
   const layerHidden = sc.layerHidden || {};
   const strip = (n) => ({ name: n.name, def: n.definitionName, generated: n.nameIsGenerated, matrix: n.matrix, layer: n.layer || '',
     hidden: !!n.hidden || !!layerHidden[n.layer], tagHidden: !!layerHidden[n.layer], mesh: n.meshResourceId ?? null, curve: n.curveResourceId ?? null, guid: n.guid, children: n.children.map(strip) });
-  return { result: { root: strip(sc.sceneHierarchy), resources, curves, materials, textures, bounds: sc.bounds, warnings, layers: Object.keys(layerHidden) }, transfer: [...transfer] };
+  return { result: { root: strip(sc.sceneHierarchy), resources, curves, materials, textures, bounds: sc.bounds, warnings, layers: Object.keys(layerHidden), layerHidden }, transfer: [...transfer] };
 }
 
 // ---------- export ----------

@@ -24,8 +24,12 @@ const ICON = {
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   scatter: '<circle cx="6" cy="7" r="2"/><circle cx="16" cy="5" r="1.5"/><circle cx="11" cy="13" r="2.5"/><circle cx="18" cy="15" r="1.8"/><circle cx="6" cy="18" r="1.4"/>',
 };
-export const APP_VERSION = '2.8';
+export const APP_VERSION = '2.8.1';
 export const RELEASES = [
+  { version: '2.8.1', date: '2026-12-12', tagline: 'SketchUp walls now keep their tag (layer).', items: [
+    { tag: 'FIXED', icon: 'import', title: 'Walls keep their SketchUp tag', desc: 'Walls, floors and other faces drawn straight into a SketchUp model were merged into the imported model, so they had no row of their own and lost their tag. Each tag now becomes its own object (for example “Walls” or “Floor”), and untagged loose faces go into “Loose geometry”. Faces on hidden tags come in hidden.' },
+    { tag: 'NEW', icon: 'layers', title: 'Tags (layers) in Objects', desc: 'The Objects tab lists every SketchUp tag with how many objects use it. Tap the dot to show or hide the whole tag, or tap its name to select everything on it. Tags are written back when you export to .skp.' },
+  ] },
   { version: '2.8', date: '2026-12-12', tagline: 'Plan a clothing shop in minutes: Beginner Mode, shop presets and shop templates.', items: [
     { tag: 'NEW', icon: 'wand', title: 'Beginner Mode', desc: 'The 3D Studio opens in Beginner Mode: only the essential tools, bigger buttons and clear labels. A quick bar adds a rack, counter, mirror, trial room, mannequin or shelf, and changes the floor or wall colour in one tap. Switch it off at the top for every tool.' },
     { tag: 'NEW', icon: 'stamp', title: '20 clothing-shop presets', desc: 'Wall and double-sided racks, hanging rail, folded-clothes, shoe and bag shelves, display table and platform, cash counter, checkout and reception desks, mannequin, full-length mirror, trial room, storage cabinet, sign board, ceiling and spot lights, bench and plant. All light, low-poly and resizable.' },

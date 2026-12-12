@@ -193,6 +193,20 @@ export function installEasy(C) {
   wrap('onKey', function (orig, e) { if (this.armed && e.key === 'Escape') { this.disarm(); return; } return orig.call(this, e); });
   wrap('addObject', function (orig, o, at) { const r = orig.call(this, o, at); if (o.userData.libSpec) this.addRecent(o.userData.libSpec); return r; });
   wrap('libObject', function (orig, spec) { const o = orig.call(this, spec); if (o) o.userData.libSpec = spec; return o; });
+  // Tags (SketchUp layers) above the outliner: show/hide every object on a tag, tap a name to select them
+  wrap('renderObjects', function (orig, pane) {
+    orig.call(this, pane);
+    const byTag = new Map(); this.world.traverse((o) => { if (o.userData.obj && o.userData.tag) (byTag.get(o.userData.tag) || byTag.set(o.userData.tag, []).get(o.userData.tag)).push(o); });
+    if (!byTag.size) return;
+    const open = this.tagsOpen !== false, names = [...byTag.keys()].sort((a, b) => a.localeCompare(b));
+    pane.insertAdjacentHTML('afterbegin', `<div class="s3-tags"><button class="s3-tags-h" data-tags-t>${open ? '▾' : '▸'} Tags (layers) <small>${names.length}</small></button>${open ? names.map((t) => { const os = byTag.get(t), on = os.some((o) => o.visible); return `<div class="s3-row s3-tag${on ? '' : ' off'}" data-tag="${esc(t)}"><span class="nm">${esc(t)}</span><small>${os.length}</small><button class="ic" data-tvis aria-label="Show or hide tag">${on ? '●' : '○'}</button></div>`; }).join('') : ''}</div><h4 class="s3-mh" style="margin:10px 8px 6px">Objects</h4>`);
+    pane.querySelector('[data-tags-t]').onclick = () => { this.tagsOpen = !open; this.renderObjects(pane); };
+    pane.querySelectorAll('.s3-tag').forEach((r) => r.addEventListener('click', (e) => {
+      const os = byTag.get(r.dataset.tag);
+      if (e.target.closest('[data-tvis]')) { const on = !os.some((o) => o.visible); os.forEach((o) => { o.visible = on; }); if (!on) this.select(this.sel.filter((o) => !os.includes(o)), true); this.commit(); return this.renderObjects(pane); }
+      this.ctx = null; this.updateCrumb?.(); this.select(os.filter((o) => o.visible), true); this.renderObjects(pane); this.updateSelBar();
+    }));
+  });
   wrap('commit', function (orig, ...a) { const r = orig.apply(this, a); this.updateSelBar?.(); return r; });
 }
 export { WALL_ITEMS, PRESET };

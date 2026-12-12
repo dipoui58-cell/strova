@@ -477,3 +477,9 @@ Faces SketchUp can't store, such as zero-area slivers, are skipped and counted i
 - **Shop presets:** 20 low-poly parametric presets in a new **Shop** category (about 35k triangles for all 20).
 - **Shop templates:** small clothing shop, medium fashion boutique, large garment showroom, minimal boutique and empty retail room. They are available in New Project and in Templates.
 - **Also:** Recent items in the Add panel, Save Project in the ⋯ menu, and a 7-step Help sheet.
+
+## Version 2.8.1: SketchUp tags for loose faces
+
+- OpenSKP now splits face groups by each face's tag and reports `layerId` per primitive (patch noted in `vendor/openskp/README.md`).
+- On import, loose faces with mixed tags are split into one child object per tag. Geometry drawn straight in the model root always gets its own objects (for example “Walls”, “Floor”, “Loose geometry”), and faces on hidden tags come in hidden.
+- The Objects tab has a **Tags (layers)** list: show or hide a tag, or select everything on it.

@@ -17,3 +17,5 @@ The only change: the bare imports `"fflate"`, `"flatbuffers"` and `"earcut"` in 
 (`_parseToRaw`, `_buildInstancedSceneFromParsed`), so a single parse yields both the 3D scene and the
 counts of entities Strova can't import yet (hidden faces, text, dimensions, section planes, guides, scenes).
 No OpenSKP code was changed.
+
+- Strova patch (2.8.1): face groups are also split by each face's tag (layer), and primitives carry `layerId`, so loose faces keep their SketchUp tag.

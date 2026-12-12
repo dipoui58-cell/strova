@@ -3149,6 +3149,7 @@ function buildSceneFromParsed(parsed, options) {
           uvs,
           indices,
           backTriangles: new Uint32Array(group.backTriangles),
+          layerId: group.layerId ?? null,
           materialIndex,
           geomName,
           unpaintedBack: group.unpaintedBack
@@ -3527,7 +3528,8 @@ function buildLocalFaceGroups(builder, ctx) {
     const avgRgb = rawAvg && rawAvg.length >= 3 ? [rawAvg[0], rawAvg[1], rawAvg[2]] : null;
     const materialName = mat?.name || void 0;
     const avgKey = avgRgb ? `${avgRgb[0]},${avgRgb[1]},${avgRgb[2]}` : "";
-    const colorKey = `${color.r},${color.g},${color.b},${doubleSided},${texIndex ?? -1},${transparency},${unpaintedBack ? 1 : 0},${colorized ? 1 : 0},${colorizeType},${avgKey}\0${materialName ?? ""}`;
+    const faceLayerId = builder.faces.get(fId)?.layerId ?? null; // Strova: keep each face's tag (layer)
+    const colorKey = `${color.r},${color.g},${color.b},${doubleSided},${texIndex ?? -1},${transparency},${unpaintedBack ? 1 : 0},${colorized ? 1 : 0},${colorizeType},${avgKey}\0${materialName ?? ""}\0${faceLayerId ?? ""}`;
     let group = faceGroups.get(colorKey);
     if (!group) {
       group = {
@@ -3545,7 +3547,8 @@ function buildLocalFaceGroups(builder, ctx) {
         normalsAccum: [],
         localFaces: [],
         backTriangles: [],
-        localVMap: /* @__PURE__ */ new Map()
+        localVMap: /* @__PURE__ */ new Map(),
+        layerId: faceLayerId
       };
       faceGroups.set(colorKey, group);
     }
@@ -12148,6 +12151,7 @@ function buildInstancedSceneFromParsed(parsed, options) {
         uvs,
         indices,
         backTriangles: new Uint32Array(group.backTriangles),
+          layerId: group.layerId ?? null,
         materialIndex: getMaterialIndex(
           group.color,
           group.doubleSided,

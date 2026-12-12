@@ -139,7 +139,7 @@ async function importSkp(st, file, progress) {
       if (p.index?.length) g.setIndex(new THREE.BufferAttribute(p.index, 1)); if (!p.normal?.length) g.computeVertexNormals();
       if (p.back?.length) g.userData.back = p.back; // back sides of faces whose two sides differ
       tris += (p.index?.length || p.position.length / 3) / 3;
-      return { gid: st.regGeo(g), mat: mids[p.mat] ?? def, name: res.name };
+      return { gid: st.regGeo(g), mat: mids[p.mat] ?? def, name: res.name, tag: p.layer && p.layer !== 'Layer0' ? p.layer : '' };
     }));
   }
   // loose edges (lines without faces) become line parts
@@ -151,17 +151,33 @@ async function importSkp(st, file, progress) {
   }
   const partsOf = (n) => [...(n.mesh != null ? parts.get(n.mesh) || [] : []), ...(n.curve != null && lines.has(n.curve) ? [lines.get(n.curve)] : [])];
   let count = 0, hiddenN = 0; const tags = new Set(), hiddenTags = new Set();
+  // faces can carry their own tag (layer): split mixed parts into one child object per tag, so tagged walls and floors
+  // get their own row in Objects and can be hidden by tag. Edges go with the untagged faces.
+  const tagHidden = r.layerHidden || {};
+  const tagKids = (ps, force, baseName) => {
+    const m = new Map(); for (const p of ps) { const t = p.tag || ''; (m.get(t) || m.set(t, []).get(t)).push(p); }
+    if (!ps.length || (!force && m.size < 2)) return { own: ps, kids: [], only: m.size === 1 ? [...m.keys()][0] : '' };
+    const kids = [...m].sort((a, b) => (a[0] ? 0 : 1) - (b[0] ? 0 : 1) || a[0].localeCompare(b[0])).map(([t, list]) => {
+      count++; const o = st.makeObject({ name: t || baseName, kind: 'import', parts: list.map(({ tag, ...p }) => p) });
+      if (t) { o.userData.tag = t; tags.add(t); if (tagHidden[t]) { o.visible = false; hiddenN++; hiddenTags.add(t); } }
+      return o;
+    });
+    return { own: [], kids, only: '' };
+  };
   const build = (n) => {
     count++;
     if (n.hidden) { hiddenN++; if (n.layer && n.layer !== 'Layer0' && n.tagHidden) hiddenTags.add(n.layer); }
-    const o = st.makeObject({ name: n.generated ? n.def : (n.name || n.def), kind: 'import', def: `skp:${n.def}:${n.mesh ?? ''}:${n.curve ?? ''}`, parts: partsOf(n), children: n.children.map(build) });
+    const tk = tagKids(partsOf(n), false, 'Faces');
+    const o = st.makeObject({ name: n.generated ? n.def : (n.name || n.def), kind: 'import', def: `skp:${n.def}:${n.mesh ?? ''}:${n.curve ?? ''}`, parts: tk.own.map(({ tag, ...p }) => p), children: [...tk.kids, ...n.children.map(build)] });
+    if (tk.only && (!n.layer || n.layer === 'Layer0')) n.layer = tk.only; // every face of this group sits on one tag
     if (n.guid) o.userData.guid = n.guid;
     if (n.layer && n.layer !== 'Layer0') { o.userData.tag = n.layer; tags.add(n.layer); }
     new THREE.Matrix4().fromArray(n.matrix).decompose(o.position, o.quaternion, o.scale); o.visible = !n.hidden;
     return o;
   };
   // the model root holds the faces and edges drawn directly in the model (often the walls and floors)
-  const top = st.makeObject({ name: baseName(file.name), kind: 'import', parts: partsOf(r.root), children: r.root.children.map(build) });
+  const rootKids = tagKids(partsOf(r.root), true, 'Loose geometry').kids;
+  const top = st.makeObject({ name: baseName(file.name), kind: 'import', parts: [], children: [...rootKids, ...r.root.children.map(build)] });
   releaseWorker(); // give the parser's memory back
   const W = r.warnings || {}, warnings = [];
   const n = (v, one, many) => `${v.toLocaleString()} ${v === 1 ? one : many}`;
