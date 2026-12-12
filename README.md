@@ -488,3 +488,15 @@ Faces SketchUp can't store, such as zero-area slivers, are skipped and counted i
 
 - A building-sized imported group that holds both its own loose faces and other groups now splits those faces by direction into **Walls**, **Floor**, **Ceiling** and **Other faces** child objects. Back-face data is kept, and instances share the split geometry.
 - Verified with Level-2: the walls are selectable on their own (3.63 × 7.80 × 2.95 m), and an export round trip skips nothing.
+
+## Version 3.0
+
+- **Fine Art brushes**: 14 new brushes for acrylic, oil, gouache, pastel, marker and charcoal. They respond to pressure and tilt, show canvas and paper grain, and blend wet paint.
+- **Smart Fill**: tap Fill twice to choose it. It closes gaps in line art, using a dilated barrier and then regrowing the fill up to the real lines. You can set the tolerance.
+- **Smart Shade** (layer ⋯ menu): adds Shadow and Highlight layers clipped to your shape, from a light direction you choose. You can set depth, softness and strength, with cool shadows and warm light.
+- **3D floor planning**: a Walls tool with corner taps, 45° and grid snap, room closing with an automatic floor, and settings for height and thickness.
+- **Walkthrough**: explore at eye height with a joystick or WASD. Walls stop you.
+- **Material Studio**: apply a material to a whole object or one face. Use custom texture images or your own drawings as textures. Adjust tile size, rotation, roughness, reflection, tint and opacity, and choose a lighting preset.
+- **3D to line art**: turns the current view into a new drawing, with the lines as a Reference layer.
+- **Pose references**: 8 posable mannequins. Six new templates bring the totals to 16 templates and 185 presets.
+- **Fix**: the editor could be created twice at start-up, so menus opened and closed in the same tap.

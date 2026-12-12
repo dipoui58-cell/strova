@@ -918,3 +918,29 @@ input[type=range]::-webkit-slider-thumb { width: 20px; height: 20px; margin-top:
 
 .s3-tags { margin: 4px 0 2px; } .s3-tags-h { display: flex; gap: 6px; align-items: center; width: 100%; padding: 6px 8px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); text-align: left; }
 .s3-tags-h small { font-weight: 600; } .s3-tag .ic { font-size: 13px; color: var(--accent); } .s3-tag.off .ic { color: var(--dim); }
+
+/* ---- 3D Studio: Walls tool & walkthrough (3.0) ---- */
+.s3-wallopts { position: absolute; left: 50%; transform: translateX(-50%); top: calc(132px + var(--safe-t)); display: flex; align-items: center; gap: 10px; padding: 8px 10px; background: var(--panel); border-radius: 14px; z-index: 6; box-shadow: 0 6px 24px rgba(0,0,0,.3); font-size: 13px; }
+.s3-wallopts[hidden], .s3-walk[hidden] { display: none; }
+.s3-wallopts input { width: 58px; height: 32px; border-radius: 8px; background: var(--panel-2); color: var(--text); border: 0; padding: 0 6px; }
+.s3-wallopts button { height: 34px; padding: 0 12px; border-radius: 10px; background: var(--panel-2); color: var(--text); font-weight: 650; } .s3-wallopts .btn-primary { background: var(--accent); color: var(--accent-ink); }
+.s3-joy { position: absolute; left: 28px; bottom: calc(90px + var(--safe-b)); width: 128px; height: 128px; border-radius: 50%; background: rgba(20,20,24,.35); border: 2px solid rgba(255,255,255,.5); z-index: 7; touch-action: none; display: grid; place-items: center; }
+.s3-joy i { width: 52px; height: 52px; border-radius: 50%; background: rgba(255,255,255,.85); box-shadow: 0 2px 10px rgba(0,0,0,.3); }
+.s3-walkbar { white-space: nowrap; position: absolute; left: 50%; transform: translateX(-50%); top: calc(10px + var(--safe-t)); display: flex; gap: 8px; align-items: center; padding: 6px 8px 6px 14px; background: var(--panel); border-radius: 14px; z-index: 7; font-size: 13px; color: var(--dim); }
+.s3-walkbar button { height: 36px; padding: 0 12px; border-radius: 10px; background: var(--panel-2); color: var(--text); font-weight: 650; } .s3-walkbar .btn-primary { background: var(--accent); color: var(--accent-ink); }
+.s3-walking .s3-top, .s3-walking .s3-rail, .s3-walking .s3-side, .s3-walking .s3-quick, .s3-walking .s3-selbar, .s3-walking .s3-hint { display: none !important; }
+
+.s3-ms .seg { display: inline-flex; } .s3-ms-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; } .s3-ms-row > b { font-size: 13px; margin-right: 4px; }
+.s3-ms-adj { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; } .s3-ms-adj label { display: grid; grid-template-columns: 90px 1fr 44px; align-items: center; gap: 6px; font-size: 12.5px; color: var(--dim); }
+.s3-ms-adj em { font-style: normal; font-variant-numeric: tabular-nums; text-align: right; } .s3-ms-adj input[type=color] { width: 44px; height: 28px; border: 0; background: none; }
+.s3-ms .s3-swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; }
+.s3-drawpick { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; max-height: 50vh; overflow: auto; }
+.s3-drawpick button { display: flex; flex-direction: column; gap: 4px; padding: 6px; border-radius: 10px; background: var(--panel-2); font-size: 12px; } .s3-drawpick img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 6px; background: #fff; }
+
+/* ---- Smart Shade (3.0) ---- */
+.ss-wrap { display: grid; grid-template-columns: minmax(180px, 300px) 1fr; gap: 16px; align-items: start; }
+.ss-prev { width: 100%; height: auto; border-radius: 10px; background: #fff; }
+.ss-ctl { display: grid; gap: 8px; } .ss-ctl label { display: grid; grid-template-columns: 120px 1fr 42px; gap: 6px; align-items: center; font-size: 12.5px; color: var(--dim); } .ss-ctl em { font-style: normal; text-align: right; }
+.ss-ctl .ss-chk { display: flex; gap: 8px; } .ss-dirs { display: grid; grid-template-columns: repeat(3, 36px); gap: 4px; margin-bottom: 4px; }
+.ss-dirs button, .ss-dirs span { width: 36px; height: 32px; border-radius: 8px; background: var(--panel-2); display: grid; place-items: center; font-size: 15px; } .ss-dirs span { background: transparent; }
+@media (max-width: 700px) { .ss-wrap { grid-template-columns: 1fr; } }

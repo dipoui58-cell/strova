@@ -24,8 +24,19 @@ const ICON = {
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   scatter: '<circle cx="6" cy="7" r="2"/><circle cx="16" cy="5" r="1.5"/><circle cx="11" cy="13" r="2.5"/><circle cx="18" cy="15" r="1.8"/><circle cx="6" cy="18" r="1.4"/>',
 };
-export const APP_VERSION = '2.8.2';
+export const APP_VERSION = '3.0';
 export const RELEASES = [
+  { version: '3.0', date: '2026-12-12', tagline: 'Plan rooms, walk through them, dress them in your own materials and turn them into drawings.', items: [
+    { tag: 'NEW', icon: 'brush', title: 'Fine Art brushes', desc: 'A new Fine Art set with 14 brushes: Acrylic Heavy Body and Glaze, Oil Impasto, Filbert and Blender, Dry Brush, Gouache Flat, Soft Pastel, Oil Pastel, Pastel Blending Stump, Alcohol and Chisel Marker, Brush Pen and Vine Charcoal. Each one reacts to Apple Pencil pressure and tilt, shows paper or canvas grain and blends wet paint.' },
+    { tag: 'NEW', icon: 'wand', title: 'Smart Fill', desc: 'Tap the Fill tool again to choose Smart Fill. It closes small, medium or large gaps in your line art, so colour no longer leaks out, then fills right up to the lines without crossing them. Choose a tolerance too.' },
+    { tag: 'NEW', icon: 'sun', title: 'Smart Shade', desc: 'In a layer’s ⋯ menu, choose Smart Shade. Pick where the light comes from, then set depth, softness and strength. Strova adds a Shadow layer and a Highlight layer clipped to your shape, with cool shadows and warm light. Both stay editable.' },
+    { tag: 'NEW', icon: 'layers', title: 'Floor planning with walls', desc: 'Use the new Walls tool in 3D: tap the corners and the walls go up. Tap the first corner again to close the room, and a floor is added with its area. Set wall height and thickness, and undo the last wall. Walls snap to the grid and to 45° angles.' },
+    { tag: 'NEW', icon: 'move3d', title: 'Walkthrough', desc: 'Tap Walk to explore your room at eye height. Drag to look around and use the joystick or W A S D to move. Walls stop you, and Exit takes you back.' },
+    { tag: 'NEW', icon: 'cube', title: 'Material Studio', desc: 'Find it in the ⋯ menu or under Colour. Apply a material in one tap to a whole object or to just one face. Import your own texture image or use one of your drawings as a texture. Adjust tile size, rotation, roughness, reflection, tint and opacity. Lighting presets go from Morning to Golden hour to Studio.' },
+    { tag: 'NEW', icon: 'pencil', title: '3D to line art', desc: 'In the ⋯ menu, Send to Drawing as line art turns the current 3D view into clean outlines with hidden lines removed. It opens as a new drawing, with the lines set as a Reference layer and a Colour layer ready for painting.' },
+    { tag: 'NEW', icon: 'stamp', title: 'Pose references and more templates', desc: 'Eight posable wooden mannequins: standing, walking, running, sitting, reaching, arms up, pointing and thinking. You can set every arm, elbow, leg, knee, lean and shoulder turn in degrees. There are new templates too: shoe shop, accessories shop, menswear shop, hotel lobby, studio apartment and kitchen. That makes 16 templates and 185 presets.' },
+    { tag: 'FIXED', icon: 'fix', title: 'Menus that closed by themselves', desc: 'Some menus, such as the left ⋯ More menu, could open and close again in the same tap. This happened when the app was opened directly into a drawing. Now they stay open.' },
+  ] },
   { version: '2.8.2', date: '2026-12-12', tagline: 'Find and select imported walls on their own.', items: [
     { tag: 'FIXED', icon: 'import', title: 'Walls get their own row', desc: 'In many SketchUp buildings the walls, floor and ceiling are loose faces inside the building group, next to its other groups. They used to be stuck to that group, with no row in Objects. They now come in as “Walls”, “Floor” and “Ceiling” objects, so you can select, hide, recolour or delete them on their own.' },
   ] },

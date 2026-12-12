@@ -167,6 +167,25 @@ const BUNDLED = [
   { id: 'foliage', name: 'Foliage', cat: 'Nature', shape: 'bristle', angleJitter: 2, scatter: 1, sizeJitter: .6, opacityJitter: .4, spacing: .3, pressureSize: .4, maxSize: 200, defaultSize: 45, taper: 0 },
 ];
 
+// 3.0 Fine Art set: acrylic, oil, gouache, pastel, marker and charcoal tuned for pressure, tilt, grain and blending
+const FINE_ART = [
+  { id: 'fa-acrylic', name: 'Acrylic Heavy Body', cat: 'Fine Art', shape: 'bristle', angleMode: 'direction', grain: .35, grainTex: 'g-canvas', grainScale: 5, spacing: .03, wetMix: .18, paintLoad: .85, pressureSize: .45, pressureOpacity: .35, tiltSize: .8, buildup: 'max', maxSize: 160, defaultSize: 42, taper: .12 },
+  { id: 'fa-acrylic-glaze', name: 'Acrylic Glaze', cat: 'Fine Art', hardness: .45, grain: .25, grainTex: 'g-canvas', grainScale: 5, spacing: .05, wetMix: .35, pressureSize: .35, pressureOpacity: .7, flowMul: .35, maxSize: 220, defaultSize: 60, taper: 0 },
+  { id: 'fa-oil-impasto', name: 'Oil Impasto', cat: 'Fine Art', shape: 'bristle', angleMode: 'direction', grain: .2, grainTex: 'g-linen', grainScale: 4, spacing: .025, wetMix: .45, paintLoad: .9, pressureSize: .5, pressureOpacity: .3, tiltSize: 1, maxSize: 180, defaultSize: 48, taper: .08 },
+  { id: 'fa-oil-filbert', name: 'Oil Filbert', cat: 'Fine Art', shape: 'flat', roundness: .55, angleMode: 'direction', grain: .25, grainTex: 'g-linen', grainScale: 4, spacing: .03, wetMix: .6, paintLoad: .55, pressureSize: .45, pressureOpacity: .45, tiltSize: .9, maxSize: 160, defaultSize: 40, taper: .15 },
+  { id: 'fa-oil-blend', name: 'Oil Blender', cat: 'Fine Art', shape: 'bristle', angleMode: 'direction', spacing: .04, wetMix: .95, paintLoad: .05, pressureSize: .3, pressureOpacity: .85, maxSize: 200, defaultSize: 50, taper: 0 },
+  { id: 'fa-drybrush', name: 'Dry Brush', cat: 'Fine Art', shape: 'dry', angleMode: 'direction', grain: .8, grainTex: 'g-canvas', grainScale: 4, spacing: .04, pressureSize: .35, pressureOpacity: .7, tiltOpacity: .5, maxSize: 160, defaultSize: 45, taper: .2 },
+  { id: 'fa-gouache-flat', name: 'Gouache Flat', cat: 'Fine Art', shape: 'flat', angleMode: 'direction', hardness: .9, grain: .4, grainTex: 'g-paper', grainScale: 3, spacing: .03, pressureSize: .3, pressureOpacity: .2, buildup: 'max', maxSize: 140, defaultSize: 36, taper: .05 },
+  { id: 'fa-soft-pastel', name: 'Soft Pastel', cat: 'Fine Art', shape: 'chalk', angleMode: 'azimuth', grain: .9, grainTex: 'g-tooth', grainScale: 3, spacing: .05, pressureSize: .25, pressureOpacity: .85, tiltSize: 1.6, tiltOpacity: .4, buildup: 'max', maxSize: 120, defaultSize: 38, scatter: .03 },
+  { id: 'fa-oil-pastel', name: 'Oil Pastel', cat: 'Fine Art', shape: 'chalk', angleMode: 'direction', grain: .6, grainTex: 'g-tooth', grainScale: 2.5, spacing: .04, wetMix: .2, paintLoad: .9, pressureSize: .35, pressureOpacity: .55, tiltSize: 1, buildup: 'max', maxSize: 90, defaultSize: 30, taper: .05 },
+  { id: 'fa-pastel-blend', name: 'Pastel Blending Stump', cat: 'Fine Art', hardness: .15, grain: .5, grainTex: 'g-tooth', grainScale: 3, spacing: .05, wetMix: 1, pressureSize: .3, pressureOpacity: .9, flowMul: .5, maxSize: 120, defaultSize: 30, taper: 0 },
+  { id: 'fa-alcohol', name: 'Alcohol Marker', cat: 'Fine Art', hardness: .8, roundness: .85, spacing: .03, pressureSize: .1, pressureOpacity: .25, flowMul: .55, buildup: 'max', maxSize: 70, defaultSize: 28, taper: .02 },
+  { id: 'fa-chisel', name: 'Chisel Marker', cat: 'Fine Art', shape: 'square', roundness: .3, angleMode: 'fixed', angle: .52, hardness: .9, spacing: .03, pressureSize: .1, pressureOpacity: .2, flowMul: .7, buildup: 'max', maxSize: 60, defaultSize: 26, taper: 0 },
+  { id: 'fa-brushpen', name: 'Brush Pen', cat: 'Fine Art', hardness: .95, spacing: .03, pressureSize: .9, pressureOpacity: .1, velocitySize: .3, maxSize: 40, defaultSize: 18, taper: .5, smoothing: .35 },
+  { id: 'fa-vine', name: 'Vine Charcoal', cat: 'Fine Art', shape: 'chalk', hardness: .4, grain: .95, grainTex: 'g-charcoal', grainScale: 3.5, angleMode: 'azimuth', spacing: .06, pressureSize: .3, pressureOpacity: .9, tiltSize: 1.8, tiltOpacity: .35, maxSize: 90, defaultSize: 28, scatter: .04 },
+];
+CATEGORIES.splice(CATEGORIES.indexOf('Painting') + 1, 0, 'Fine Art');
+BUNDLED.push(...FINE_ART);
 BUNDLED.push(...PENCILS, ...WATERCOLOR, ...packBrushes()); CATEGORIES.unshift(...PACK_CATEGORIES); // Phase 2 collections first
 const DEFAULTS = new Map(BUNDLED.map((b) => [b.id, { ...base, ...b }]));
 export const BRUSHES = [...DEFAULTS.values()].map((b) => ({ ...b }));

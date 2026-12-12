@@ -159,7 +159,7 @@ export class MaterialStore {
     this.mats = new Map(); this.texs = new Map(); this.onChange = onChange;
   }
   desc(id) { return this.custom.get(id) || LIB.get(id) || LIB.get('c-grey'); }
-  add(desc) { this.custom.set(desc.id, desc); for (const k of [desc.id, `${desc.id}|f`]) { this.mats.get(k)?.dispose(); this.mats.delete(k); } return desc.id; }
+  add(desc) { this.custom.set(desc.id, desc); for (const k of [desc.id, `${desc.id}|f`]) { const m = this.mats.get(k); if (m?.userData.ownMap) m.map?.dispose(); m?.dispose(); this.mats.delete(k); } return desc.id; }
   // front = true: a front-side-only variant, for geometry that carries its own back faces (SketchUp faces whose two
   // sides have different materials) so the two sides never z-fight.
   get(id, front = false) {
@@ -173,18 +173,23 @@ export class MaterialStore {
     // Strova's own materials are two-sided so flat shapes never vanish when seen from behind; imported SketchUp
     // materials keep their own sidedness (d.single), since SketchUp gives each side of a face its own material.
     if (!front && (d.double || d.opacity < 1 || !d.single)) m.side = THREE.DoubleSide;
-    const tex = this.texture(d); if (tex) { m.map = tex; if (!d.blob) m.color.set('#ffffff'); }
+    let tex = this.texture(d);
+    // per-material tile size / rotation (Material Studio): its own transform on a clone that shares the image
+    if (tex && ((d.scale && d.scale !== 1) || d.rot)) { tex = tex.clone(); const k = 1 / (d.scale || 1); tex.repeat.multiplyScalar(k); tex.rotation = (d.rot || 0) * Math.PI / 180; tex.needsUpdate = true; m.userData.ownMap = true; }
+    if (tex) { m.map = tex; if (!d.blob && !d.edited) m.color.set('#ffffff'); }
+    if (d.metal) m.envMapIntensity = 1 + d.metal;
     m.name = d.name || id; m.userData.mid = id;
     this.mats.set(key, m); return m;
   }
   texture(d) {
-    const key = d.blob ? `b:${d.blob}` : d.tex ? `l:${d.id}` : null; if (!key) return null;
+    const lid = d.libTex || d.id, key = d.blob ? `b:${d.blob}` : d.tex ? `l:${lid}` : null; if (!key) return null;
     let t = this.texs.get(key); if (t) return t;
-    if (d.tex) { t = new THREE.CanvasTexture(libCanvas(d.id)); t.repeat.set(1 / d.size[0], 1 / d.size[1]); }
+    if (d.tex) { t = new THREE.CanvasTexture(libCanvas(lid)); t.repeat.set(1 / d.size[0], 1 / d.size[1]); }
     else {
       t = new THREE.Texture(); const blob = this.blobs.get(d.blob);
       // SketchUp UVs have v pointing up the image (flip); glTF UVs start at the image's top-left (no flip).
       t.flipY = false;
+      if (d.metres && d.size) t.repeat.set(1 / d.size[0], 1 / d.size[1]); // custom texture images tile in metres
       if (blob) createImageBitmap(blob, { imageOrientation: d.uv === 'skp' ? 'flipY' : 'from-image' }).then((img) => { t.image = img; t.needsUpdate = true; this.onChange?.(); }).catch(() => {});
     }
     t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
@@ -198,7 +203,7 @@ export class MaterialStore {
     return null;
   }
   isTextured(id) { const d = this.desc(id); return !!(d.tex || d.blob); }
-  usesMetres(id) { return !!this.desc(id).tex; }
+  usesMetres(id) { const d = this.desc(id); return !!(d.tex || d.metres); }
   dispose() { this.mats.forEach((m) => m.dispose()); this.texs.forEach((t) => { t.dispose(); t.image?.close?.(); }); this.mats.clear(); this.texs.clear(); }
   // used: Set of material ids the saved scene uses; others (and their texture images) aren't written
   toJSON(used = null) { return { custom: [...this.custom.values()].filter((d) => !used || used.has(d.id)) }; }

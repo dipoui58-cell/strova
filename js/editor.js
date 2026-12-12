@@ -222,7 +222,7 @@ export class Editor {
           shapeStart = d; e.beginStroke({ ...this.strokeParams('shape'), streamline: 0 });
         } else if (activeTool === 'stamp') { if (!this.stamps.down(d, pt)) activeTool = null;
         } else if (activeTool === 'fill') {
-          e.floodFill(d.x, d.y, this.palette.rgb, 40); this.palette.pushRecent(); activeTool = null;
+          e.floodFill(d.x, d.y, this.palette.rgb, this.prefs.fillTol ?? 40, this.prefs.fillGap ?? 0); this.palette.pushRecent(); activeTool = null;
         } else if (activeTool === 'text') { this.addText(d); activeTool = null; }
         else if (activeTool === 'select') { if (this.selMode === 'wand') { this.wandStart(d, pt); activeTool = 'wand'; } else { this.selDraft = [d]; this.selStart = d; } }
         else if (activeTool === 'transform') {
@@ -456,8 +456,18 @@ export class Editor {
     if (tool === 'image') { $('#file-image').click(); return; }
     if (tool === 'stamp' && this.tool === 'stamp') { this.stamps.toggle(); return; }
     if (tool === 'more') { btn.setAttribute('data-menu-anchor', ''); this.moreMenu(btn, 'right'); return; }
+    if (tool === 'fill' && this.tool === 'fill') { btn.setAttribute('data-menu-anchor', ''); return this.fillMenu(btn); }
+    if (tool === 'fill' && !this.fillTipShown) { this.fillTipShown = true; toast('Fill: tap Fill again for Smart Fill (closes gaps in line art)', 2600); }
     if (tool === this.tool && ['brush', 'eraser', 'smudge', 'shape'].includes(tool)) { this.togglePanel('brush-panel'); return; }
     this.setTool(tool);
+  }
+
+  fillMenu(btn) {
+    const g = this.prefs.fillGap ?? 0, t = this.prefs.fillTol ?? 40, set = (k, v) => { this.prefs[k] = v; this.savePrefs?.(); toast(k === 'fillGap' ? (v ? `Smart Fill: closes gaps up to ${v * 2} px` : 'Smart Fill off (plain fill)') : `Fill tolerance ${v}`); };
+    showMenu($('#more-menu'), [{ header: 'Smart Fill · close gaps' },
+      ...[[0, 'Off (plain fill)'], [2, 'Small gaps'], [5, 'Medium gaps'], [9, 'Large gaps']].map(([v, n]) => ({ label: n, check: g === v, action: () => set('fillGap', v) })),
+      { sep: true }, { header: 'Tolerance' }, ...[[15, 'Strict'], [40, 'Normal'], [80, 'Loose']].map(([v, n]) => ({ label: n, check: t === v, action: () => set('fillTol', v) })),
+      { sep: true }, { label: 'Tip: set line layer as Reference', disabled: true }], btn);
   }
 
   setTool(tool) {
@@ -725,6 +735,7 @@ export class Editor {
       { label: 'Alpha Lock', check: !!l.alphaLock, action: () => e.setLayer(i, { alphaLock: !l.alphaLock }) },
       { label: 'Clipping Mask', check: !!l.clip, action: () => (i > 0 ? e.setLayer(i, { clip: !l.clip }) : toast('Needs a layer below')) },
       { label: 'Lock', check: !!l.locked, action: () => e.setLayer(i, { locked: !l.locked }) },
+      { label: 'Smart Shade (light & shadow)…', action: () => import('./smartshade.js').then((m) => { this.engine.doc.active = i; return m.smartShade(this); }) },
       { label: 'Reference (fill uses this)', check: !!l.reference, action: () => { const on = !l.reference; e._structural('reference', () => e.doc.layers.forEach((x, k) => { x.reference = k === i && on; })); } },
       { sep: true },
       ...(l.mask ? [

@@ -715,7 +715,10 @@ export class Engine {
   }
 
   // ---------- fill & pick ----------
-  floodFill(x, y, rgb, tolerance = 32) {
+  // gap > 0 (px): Smart Fill — line gaps up to ~2·gap px are treated as closed, then the fill grows back up to the
+  // real line (never across it), so open line art still fills cleanly. Edges: the fill reaches under anti-aliased
+  // line edges (edge protection keeps it from spilling over the line).
+  floodFill(x, y, rgb, tolerance = 32, gap = 0) {
     const d = this.doc, W = d.w, H = d.h;
     x = Math.floor(x); y = Math.floor(y);
     if (x < 0 || y < 0 || x >= W || y >= H) return;
@@ -725,7 +728,17 @@ export class Engine {
     const l = this.layer, px = this.g.read(l.t);
     const i0 = (y * W + x) * 4, r0 = ref[i0], g0 = ref[i0 + 1], b0 = ref[i0 + 2], a0 = ref[i0 + 3];
     const tol = tolerance * 4;
-    const match = (i) => Math.abs(ref[i] - r0) + Math.abs(ref[i + 1] - g0) + Math.abs(ref[i + 2] - b0) + Math.abs(ref[i + 3] - a0) <= tol;
+    let match = (i) => Math.abs(ref[i] - r0) + Math.abs(ref[i + 1] - g0) + Math.abs(ref[i + 2] - b0) + Math.abs(ref[i + 3] - a0) <= tol;
+    let wall = null;
+    if (gap > 0) {
+      // barrier = pixels that don't match; dilate it by `gap` (separable square window via prefix sums)
+      wall = new Uint8Array(W * H); for (let i = 0; i < W * H; i++) wall[i] = match(i * 4) ? 0 : 1;
+      const r = Math.round(gap), tmp = new Uint8Array(W * H), dil = new Uint8Array(W * H), row = new Int32Array(Math.max(W, H) + 1);
+      for (let yy = 0; yy < H; yy++) { const o = yy * W; row[0] = 0; for (let xx = 0; xx < W; xx++) row[xx + 1] = row[xx] + wall[o + xx]; for (let xx = 0; xx < W; xx++) tmp[o + xx] = row[Math.min(W, xx + r + 1)] - row[Math.max(0, xx - r)] > 0 ? 1 : 0; }
+      for (let xx = 0; xx < W; xx++) { row[0] = 0; for (let yy = 0; yy < H; yy++) row[yy + 1] = row[yy] + tmp[yy * W + xx]; for (let yy = 0; yy < H; yy++) dil[yy * W + xx] = row[Math.min(H, yy + r + 1)] - row[Math.max(0, yy - r)] > 0 ? 1 : 0; }
+      if (dil[y * W + x]) { dil.fill(0); for (let i = 0; i < W * H; i++) dil[i] = wall[i]; } // tapped inside a thin spot: plain fill
+      match = (i) => !dil[i >> 2];
+    }
     const seen = new Uint8Array(W * H), stack = [x, y];
     let minX = x, minY = y, maxX = x, maxY = y;
     while (stack.length) {
@@ -740,6 +753,15 @@ export class Engine {
         if (sy > 0) { const u = i - W; if (!seen[u] && match(u * 4)) { if (!up) { stack.push(sx, sy - 1); up = true; } } else up = false; }
         if (sy < H - 1) { const dd = i + W; if (!seen[dd] && match(dd * 4)) { if (!dn) { stack.push(sx, sy + 1); dn = true; } } else dn = false; }
         sx++; i++;
+      }
+    }
+    if (wall) {
+      // grow back toward the real lines (up to gap + 1 px), through open pixels only
+      const lim = Math.round(gap) + 1; let front = []; for (let i = 0; i < W * H; i++) if (seen[i]) { const xx = i % W, yy = (i / W) | 0; if ((xx > 0 && !seen[i - 1]) || (xx < W - 1 && !seen[i + 1]) || (yy > 0 && !seen[i - W]) || (yy < H - 1 && !seen[i + W])) front.push(i); }
+      for (let step = 0; step < lim && front.length; step++) {
+        const next = [];
+        for (const i of front) { const xx = i % W; for (const j of [xx > 0 ? i - 1 : -1, xx < W - 1 ? i + 1 : -1, i - W, i + W]) { if (j < 0 || j >= W * H || seen[j] || wall[j]) continue; seen[j] = 1; next.push(j); const jx = j % W, jy = (j / W) | 0; if (jx < minX) minX = jx; if (jx > maxX) maxX = jx; if (jy < minY) minY = jy; if (jy > maxY) maxY = jy; } }
+        front = next;
       }
     }
     // grow 1px to cover anti-aliased edges

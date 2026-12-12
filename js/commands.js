@@ -26,6 +26,7 @@ function buildCommands(ed) {
   // Layers
   add('Layer', 'New layer', () => e.addLayer(), 'add'); add('Layer', 'Duplicate layer', () => e.duplicateLayer(), 'copy');
   add('Layer', 'Delete layer', () => e.deleteLayer(), 'remove'); add('Layer', 'Merge down', () => e.mergeDown(), 'combine');
+  add('Layer', 'Smart Shade (light & shadow)…', () => import('./smartshade.js').then((m) => m.smartShade(ed)), 'shading highlight shadow light direction assisted');
   add('Layer', 'Clear layer', () => e.clearLayer(), 'empty'); add('Layer', 'Flatten', () => e.flatten(), 'merge all');
   add('Layer', 'Add layer mask', () => e.addMask()); add('Layer', 'Gradient map', () => ed.gradients.applyMap(), 'recolor colour tone');
   // Canvas & view

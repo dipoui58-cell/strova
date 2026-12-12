@@ -13,7 +13,7 @@ const QUICK = [
   ['templates', 'Templates'],
   ['pre:shop-wall-rack', 'Add Rack'], ['pre:shop-cash-counter', 'Add Counter'], ['pre:shop-mirror', 'Add Mirror'], ['pre:shop-trial-room', 'Add Trial Room'],
   ['pre:shop-mannequin', 'Add Mannequin'], ['pre:shop-fold-shelf', 'Add Shelf'],
-  ['floor', 'Change Floor'], ['wallcol', 'Wall Colour'], ['help', 'Help'],
+  ['materials', 'Materials'], ['floor', 'Change Floor'], ['wallcol', 'Wall Colour'], ['help', 'Help'],
 ];
 const FLOORS = [['t-oak', 'Oak planks'], ['t-herring', 'Herringbone'], ['t-parquet', 'Parquet'], ['t-concrete-p', 'Polished concrete'], ['t-terrazzo', 'Terrazzo'], ['t-marble', 'White marble'], ['t-tiles-g', 'Grey tiles'], ['t-travertine', 'Travertine'], ['c-charcoal', 'Dark grey']];
 const WALLS = [['c-white', 'White'], ['c-cream', 'Cream'], ['c-sand', 'Sand'], ['c-sage', 'Sage'], ['c-pink', 'Blush'], ['c-terracotta', 'Terracotta'], ['c-navy', 'Navy'], ['c-charcoal', 'Charcoal'], ['t-plaster', 'Plaster'], ['t-brick', 'Brick'], ['t-concrete', 'Concrete']];
@@ -47,7 +47,7 @@ export function installEasy(C) {
       this.el.classList.toggle('s3-easy', on);
       this.el.querySelector('.s3-easybtn')?.classList.toggle('on', on);
       if (!this.project) return;
-      if (on && !['select', 'move', 'rotate', 'tape', 'paint'].includes(this.tool)) this.setTool('select');
+      if (on && !['select', 'move', 'rotate', 'tape', 'paint', 'walls'].includes(this.tool)) this.setTool('select');
       if (on && this.tab === 'scene') this.setTab('add');
       if (!quiet) toast(on ? 'Beginner mode: just the essentials, with bigger buttons' : 'All tools are back (Push/Pull, Rectangle, Scale, Scene)');
       this.updateSelBar();
@@ -56,6 +56,7 @@ export function installEasy(C) {
     quick(k, btn) {
       if (k === 'templates') return this.chooseTemplate();
       if (k === 'help') return this.showHelp();
+      if (k === 'materials') return this.materialStudio();
       if (k === 'floor') return showMenu(this.q('.s3-menu'), [{ header: 'Floor' }, ...FLOORS.map(([id, n]) => ({ label: n, action: () => this.paintNamed(/floor/i, id, 'floor') }))], btn);
       if (k === 'wallcol') return showMenu(this.q('.s3-menu'), [{ header: 'Wall colour' }, ...WALLS.map(([id, n]) => ({ label: n, action: () => this.paintNamed(/wall/i, id, 'walls') }))], btn);
       this.arm(k);
@@ -130,7 +131,7 @@ export function installEasy(C) {
         this.updateSelBoxes(); this.attachGizmo(); this.commit(); this.liveProps(); return;
       }
       if (k === 'wall') { let n = 0; s.forEach((o) => { if (this.snapToWall(o, 4, true)) n++; }); if (n) this.commit(); return toast(n ? `Snapped ${n > 1 ? `${n} objects` : 'it'} to the nearest wall` : 'No wall nearby (within 4 m). Move it closer to a wall first.'); }
-      if (k === 'colour') return showMenu(this.q('.s3-menu'), [{ header: 'Colour / material' }, ...COLOURS.map(([id, n]) => ({ label: n, action: () => this.colourSel(id) })), { sep: true }, { label: 'More materials…', action: () => { this.q('.s3-side').classList.remove('collapsed'); this.libUI = { cat: 'Materials', q: '' }; this.setTab('add'); } }], btn);
+      if (k === 'colour') return showMenu(this.q('.s3-menu'), [{ header: 'Colour / material' }, ...COLOURS.map(([id, n]) => ({ label: n, action: () => this.colourSel(id) })), { sep: true }, { label: 'Material Studio…', action: () => this.materialStudio() }], btn);
     },
     // presets: recolour the main body (first part) and keep clothes, rails and glass; anything else: every part
     colourSel(mid) {

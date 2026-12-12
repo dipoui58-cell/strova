@@ -47,19 +47,20 @@ const app = {
     history.replaceState(null, '', '#projects');
   },
 
-  async getEditor() {
-    if (!this.editor) {
-      const { Editor } = await import('./js/editor.js');
-      try { this.editor = new Editor(this); this.maxTex = this.editor.engine.g.maxTex; }
-      catch (e) { console.error(e); toast('WebGL2 is required — update Safari'); throw e; }
-    }
-    return this.editor;
+  // one shared promise: two callers at start-up (gallery + opening a project) used to build two editors, wiring every
+  // editor button twice — menus then opened and instantly closed again
+  getEditor() {
+    if (this.editor) return Promise.resolve(this.editor);
+    return this._editorP ??= import('./js/editor.js').then(({ Editor }) => {
+      try { this.editor = new Editor(this); this.maxTex = this.editor.engine.g.maxTex; return this.editor; }
+      catch (e) { this._editorP = null; console.error(e); toast('WebGL2 is required — update Safari'); throw e; }
+    });
   },
 
   // 3D Studio: three.js and the studio load only when a 3D project is first opened.
-  async getStudio() {
-    if (!this.studio) { const { Studio3D } = await import('./js/s3d/studio.js'); this.studio = new Studio3D(this); }
-    return this.studio;
+  getStudio() {
+    if (this.studio) return Promise.resolve(this.studio);
+    return this._studioP ??= import('./js/s3d/studio.js').then(({ Studio3D }) => (this.studio = new Studio3D(this))).catch((e) => { this._studioP = null; throw e; });
   },
 
   async openProject(id) {
