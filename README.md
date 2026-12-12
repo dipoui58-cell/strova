@@ -483,3 +483,8 @@ Faces SketchUp can't store, such as zero-area slivers, are skipped and counted i
 - OpenSKP now splits face groups by each face's tag and reports `layerId` per primitive (patch noted in `vendor/openskp/README.md`).
 - On import, loose faces with mixed tags are split into one child object per tag. Geometry drawn straight in the model root always gets its own objects (for example “Walls”, “Floor”, “Loose geometry”), and faces on hidden tags come in hidden.
 - The Objects tab has a **Tags (layers)** list: show or hide a tag, or select everything on it.
+
+## Version 2.8.2: imported walls get their own row
+
+- A building-sized imported group that holds both its own loose faces and other groups now splits those faces by direction into **Walls**, **Floor**, **Ceiling** and **Other faces** child objects. Back-face data is kept, and instances share the split geometry.
+- Verified with Level-2: the walls are selectable on their own (3.63 × 7.80 × 2.95 m), and an export round trip skips nothing.

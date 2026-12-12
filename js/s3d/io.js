@@ -154,11 +154,68 @@ async function importSkp(st, file, progress) {
   // faces can carry their own tag (layer): split mixed parts into one child object per tag, so tagged walls and floors
   // get their own row in Objects and can be hidden by tag. Edges go with the untagged faces.
   const tagHidden = r.layerHidden || {};
+  // Loose faces that share a group with other groups (typical: walls and floors drawn straight into a building group)
+  // are split by direction into Walls / Floor / Ceiling / Other faces, so each gets its own row and can be selected.
+  const ORDER = ['Walls', 'Floor', 'Ceiling', 'Other faces'];
+  const splitCache = new Map(); // gid -> { bucket: gid } (instances share the split geometry)
+  const splitGeo = (gid) => {
+    if (splitCache.has(gid)) return splitCache.get(gid);
+    const g = st.geos.get(gid), pos = g.attributes.position, idx = g.index ? g.index.array : null, nt = (idx ? idx.length : pos.count) / 3;
+    const back = g.userData.back ? new Set(g.userData.back) : null;
+    g.computeBoundingBox(); const mid = (g.boundingBox.min.y + g.boundingBox.max.y) / 2;
+    const va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3(), n = new THREE.Vector3(), e = new THREE.Vector3();
+    const tris = new Map();
+    for (let t = 0; t < nt; t++) {
+      const i0 = idx ? idx[t * 3] : t * 3, i1 = idx ? idx[t * 3 + 1] : t * 3 + 1, i2 = idx ? idx[t * 3 + 2] : t * 3 + 2;
+      va.fromBufferAttribute(pos, i0); vb.fromBufferAttribute(pos, i1); vc.fromBufferAttribute(pos, i2);
+      n.subVectors(vb, va).cross(e.subVectors(vc, va)); const l = n.length(); if (l > 0) n.divideScalar(l);
+      const ay = Math.abs(n.y), cy = (va.y + vb.y + vc.y) / 3;
+      const k = ay < .35 ? 'Walls' : ay > .9 ? (cy < mid ? 'Floor' : 'Ceiling') : 'Other faces';
+      (tris.get(k) || tris.set(k, []).get(k)).push(t);
+    }
+    let res = null;
+    if (tris.size === 1) res = { [[...tris.keys()][0]]: gid };
+    else if (tris.size > 1) {
+      res = {};
+      for (const [k, list] of tris) {
+        const map = new Map(), out = new THREE.BufferGeometry(), names = Object.keys(g.attributes), data = Object.fromEntries(names.map((a) => [a, []])), index = [], bk = [];
+        list.forEach((t, j) => {
+          for (let c = 0; c < 3; c++) {
+            const vi = idx ? idx[t * 3 + c] : t * 3 + c; let ni = map.get(vi);
+            if (ni === undefined) { ni = map.size; map.set(vi, ni); for (const a of names) { const at = g.attributes[a]; for (let q = 0; q < at.itemSize; q++) data[a].push(at.array[vi * at.itemSize + q]); } }
+            index.push(ni);
+          }
+          if (back?.has(t)) bk.push(j);
+        });
+        for (const a of names) out.setAttribute(a, new THREE.BufferAttribute(new Float32Array(data[a]), g.attributes[a].itemSize));
+        out.setIndex(index); if (bk.length) out.userData.back = new Uint32Array(bk);
+        res[k] = st.regGeo(out);
+      }
+      st.geos.delete(gid); g.dispose(); // replaced by its pieces
+    }
+    splitCache.set(gid, res); return res;
+  };
+  const byDirection = (ps, baseName) => {
+    const buckets = new Map(); let split = false;
+    for (const p of ps) {
+      if (st.geos.get(p.gid)?.userData.lines) { (buckets.get(baseName) || buckets.set(baseName, []).get(baseName)).push(p); continue; }
+      const sp = splitCache.has(p.gid) ? splitCache.get(p.gid) : splitGeo(p.gid);
+      if (!sp) { (buckets.get(baseName) || buckets.set(baseName, []).get(baseName)).push(p); continue; }
+      split = true; for (const [k, gid] of Object.entries(sp)) (buckets.get(k) || buckets.set(k, []).get(k)).push({ ...p, gid });
+    }
+    return { buckets, split };
+  };
   const tagKids = (ps, force, baseName) => {
     const m = new Map(); for (const p of ps) { const t = p.tag || ''; (m.get(t) || m.set(t, []).get(t)).push(p); }
     if (!ps.length || (!force && m.size < 2)) return { own: ps, kids: [], only: m.size === 1 ? [...m.keys()][0] : '' };
-    const kids = [...m].sort((a, b) => (a[0] ? 0 : 1) - (b[0] ? 0 : 1) || a[0].localeCompare(b[0])).map(([t, list]) => {
-      count++; const o = st.makeObject({ name: t || baseName, kind: 'import', parts: list.map(({ tag, ...p }) => p) });
+    const groupsOut = [];
+    for (const [t, list] of [...m].sort((a, b) => (a[0] ? 0 : 1) - (b[0] ? 0 : 1) || a[0].localeCompare(b[0]))) {
+      if (t) { groupsOut.push([t, t, list]); continue; }
+      const { buckets } = byDirection(list, baseName);
+      [...buckets].sort((a, b) => ORDER.indexOf(a[0]) - ORDER.indexOf(b[0])).forEach(([k, ps2]) => groupsOut.push(['', k, ps2]));
+    }
+    const kids = groupsOut.map(([t, name, list]) => {
+      count++; const o = st.makeObject({ name, kind: 'import', parts: list.map(({ tag, ...p }) => p) });
       if (t) { o.userData.tag = t; tags.add(t); if (tagHidden[t]) { o.visible = false; hiddenN++; hiddenTags.add(t); } }
       return o;
     });
@@ -167,7 +224,9 @@ async function importSkp(st, file, progress) {
   const build = (n) => {
     count++;
     if (n.hidden) { hiddenN++; if (n.layer && n.layer !== 'Layer0' && n.tagHidden) hiddenTags.add(n.layer); }
-    const tk = tagKids(partsOf(n), false, 'Faces');
+    // a building-sized group that also holds other groups: its own faces (walls, floors…) get their own rows
+    const own = partsOf(n), big = n.children.length > 0 && own.some((p) => (st.geos.get(p.gid)?.boundingSphere?.radius || 0) >= 1.2);
+    const tk = tagKids(own, big, 'Loose geometry');
     const o = st.makeObject({ name: n.generated ? n.def : (n.name || n.def), kind: 'import', def: `skp:${n.def}:${n.mesh ?? ''}:${n.curve ?? ''}`, parts: tk.own.map(({ tag, ...p }) => p), children: [...tk.kids, ...n.children.map(build)] });
     if (tk.only && (!n.layer || n.layer === 'Layer0')) n.layer = tk.only; // every face of this group sits on one tag
     if (n.guid) o.userData.guid = n.guid;
