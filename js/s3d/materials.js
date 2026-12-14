@@ -121,6 +121,18 @@ export const LIBRARY = [
   { id: 'e-glass-glow', name: 'Glowing glass', color: '#fff8ee', emissive: '#ffe2b0', ei: .9, opacity: .92 },
   { id: 'e-flame', name: 'Flame', color: '#ffb347', emissive: '#ff9a2e', ei: 2.5 },
 ];
+// Wall & Glass update: glass family (physical glass: index of refraction, clear-coat reflections, adjustable opacity)
+LIBRARY.push(
+  { id: 'm-glass-clear', name: 'Clear glass (extra clear)', color: '#eaf6f7', rough: .02, opacity: .16 },
+  { id: 'm-glass-satin', name: 'Satin frosted glass', color: '#f3f5f6', rough: .75, opacity: .78 },
+  { id: 'm-glass-smoke', name: 'Smoked glass', color: '#34393c', rough: .04, opacity: .58 },
+  { id: 'm-glass-bronze', name: 'Bronze tinted glass', color: '#8a6a4a', rough: .04, opacity: .48 },
+  { id: 'm-glass-blue', name: 'Blue tinted glass', color: '#5d8db0', rough: .04, opacity: .42 },
+  { id: 'm-glass-green', name: 'Green tinted glass', color: '#78a593', rough: .04, opacity: .4 },
+  { id: 'm-glass-refl', name: 'Reflective glass', color: '#9db3c2', rough: .02, metal: .75, opacity: .72 },
+  { id: 'm-glass-gold', name: 'Gold reflective glass', color: '#c9a55e', rough: .03, metal: .8, opacity: .75 },
+);
+LIBRARY.forEach((m) => { if (/^m-glass/.test(m.id)) m.glass = true; });
 export const LIB = new Map(LIBRARY.map((m) => [m.id, m]));
 // groups for the library UI
 export function matGroup(m) {
@@ -166,7 +178,9 @@ export class MaterialStore {
     const key = front ? `${id}|f` : id;
     let m = this.mats.get(key); if (m) return m;
     const d = this.desc(id);
-    m = new THREE.MeshStandardMaterial({ color: new THREE.Color().setStyle(d.color || '#ffffff'), roughness: d.rough ?? .8, metalness: d.metal ?? 0 });
+    m = d.glass
+      ? new THREE.MeshPhysicalMaterial({ color: new THREE.Color().setStyle(d.color || '#ffffff'), roughness: d.rough ?? .05, metalness: d.metal ?? 0, ior: 1.5, specularIntensity: 1, clearcoat: 1, clearcoatRoughness: Math.min(1, (d.rough ?? .05) * .6) })
+      : new THREE.MeshStandardMaterial({ color: new THREE.Color().setStyle(d.color || '#ffffff'), roughness: d.rough ?? .8, metalness: d.metal ?? 0 });
     if (d.opacity !== undefined && d.opacity < 1) { m.transparent = true; m.opacity = d.opacity; m.depthWrite = d.opacity > .6; }
     if (d.alphaTest) m.alphaTest = d.alphaTest;
     if (d.emissive) { m.emissive.set(d.emissive); m.emissiveIntensity = d.ei ?? 1; }
@@ -177,7 +191,7 @@ export class MaterialStore {
     // per-material tile size / rotation (Material Studio): its own transform on a clone that shares the image
     if (tex && ((d.scale && d.scale !== 1) || d.rot)) { tex = tex.clone(); const k = 1 / (d.scale || 1); tex.repeat.multiplyScalar(k); tex.rotation = (d.rot || 0) * Math.PI / 180; tex.needsUpdate = true; m.userData.ownMap = true; }
     if (tex) { m.map = tex; if (!d.blob && !d.edited) m.color.set('#ffffff'); }
-    if (d.metal) m.envMapIntensity = 1 + d.metal;
+    if (d.metal) m.envMapIntensity = 1 + d.metal; if (d.glass) m.envMapIntensity = 1.6 + (d.metal || 0) * 1.5;
     m.name = d.name || id; m.userData.mid = id;
     this.mats.set(key, m); return m;
   }

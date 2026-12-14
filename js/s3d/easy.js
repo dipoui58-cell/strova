@@ -47,7 +47,7 @@ export function installEasy(C) {
       this.el.classList.toggle('s3-easy', on);
       this.el.querySelector('.s3-easybtn')?.classList.toggle('on', on);
       if (!this.project) return;
-      if (on && !['select', 'move', 'rotate', 'tape', 'paint', 'walls'].includes(this.tool)) this.setTool('select');
+      if (on && !['select', 'move', 'rotate', 'tape', 'paint', 'walls', 'cut'].includes(this.tool)) this.setTool('select');
       if (on && this.tab === 'scene') this.setTab('add');
       if (!quiet) toast(on ? 'Beginner mode: just the essentials, with bigger buttons' : 'All tools are back (Push/Pull, Rectangle, Scale, Scene)');
       this.updateSelBar();

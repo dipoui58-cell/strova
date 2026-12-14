@@ -500,3 +500,13 @@ Faces SketchUp can't store, such as zero-area slivers, are skipped and counted i
 - **3D to line art**: turns the current view into a new drawing, with the lines as a Reference layer.
 - **Pose references**: 8 posable mannequins. Six new templates bring the totals to 16 templates and 185 presets.
 - **Fix**: the editor could be created twice at start-up, so menus opened and closed in the same tap.
+
+## Version 3.1 — Wall & Glass
+
+- **Cut tool (3D)**: tap a wall to cut a door, window, round or custom opening. The cut is a true Boolean operation on the geometry (`js/s3d/csg.js`, an original BSP implementation), so the holes have proper reveal faces and export to SketchUp.
+- **Editing**: drag an opening to move it with a live preview, or type its width, height, height from the floor and distance from the left. Snaps to the grid and the wall centre, with full undo/redo. Changing a wall's thickness re-cuts its openings. Openings stay editable on Strova walls; cuts in imported geometry are permanent.
+- **Fill openings** with a door, window, glass pane, frameless glass door (single or double), sliding door, glass storefront or round window. The insert sizes itself to the opening and moves with the wall.
+- **Split wall**: a Strova wall becomes two editable walls that keep their openings. Other solids are split with capped ends.
+- **Glass**: 8 new glass materials rendered as physical glass (IOR 1.5, clear-coat reflections). Material Studio adjusts transparency, roughness and reflection.
+- **Presets**: glass storefront, frameless doors, sliding door, partitions, glass pane, parametric door, and glass display cabinets.
+- Tested: openings survive save/reload and an SKP export → import round trip.

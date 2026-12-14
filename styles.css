@@ -944,3 +944,14 @@ input[type=range]::-webkit-slider-thumb { width: 20px; height: 20px; margin-top:
 .ss-ctl .ss-chk { display: flex; gap: 8px; } .ss-dirs { display: grid; grid-template-columns: repeat(3, 36px); gap: 4px; margin-bottom: 4px; }
 .ss-dirs button, .ss-dirs span { width: 36px; height: 32px; border-radius: 8px; background: var(--panel-2); display: grid; place-items: center; font-size: 15px; } .ss-dirs span { background: transparent; }
 @media (max-width: 700px) { .ss-wrap { grid-template-columns: 1fr; } }
+
+/* ---- Cut tool (Wall & Glass update) ---- */
+.s3-cutopts { flex-wrap: wrap; justify-content: center; max-width: min(780px, 94vw); row-gap: 8px; }
+.s3-cutopts[hidden] { display: none; }
+.s3-cutopts label[hidden] { display: none; }
+.s3-cutopts select { height: 32px; border-radius: 8px; background: var(--panel-2); color: var(--text); border: 0; padding: 0 6px; max-width: 180px; }
+.s3-seg { display: inline-flex; background: var(--panel-2); border-radius: 10px; padding: 2px; }
+.s3-seg[hidden] { display: none; }
+.s3-seg button { padding: 6px 10px; border-radius: 8px; font-size: 12.5px; color: var(--dim); }
+.s3-seg button.on { background: var(--accent); color: #141414; font-weight: 600; }
+.s3-cutinfo { flex-basis: 100%; text-align: center; color: var(--dim); font-size: 12px; order: 9; }

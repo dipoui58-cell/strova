@@ -24,8 +24,17 @@ const ICON = {
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   scatter: '<circle cx="6" cy="7" r="2"/><circle cx="16" cy="5" r="1.5"/><circle cx="11" cy="13" r="2.5"/><circle cx="18" cy="15" r="1.8"/><circle cx="6" cy="18" r="1.4"/>',
 };
-export const APP_VERSION = '3.0';
+export const APP_VERSION = '3.1';
 export const RELEASES = [
+  { version: '3.1', date: '2026-12-14', tagline: 'Cut real openings in walls and fill them with doors, windows and glass.', items: [
+    { tag: 'NEW', icon: 'cube', title: 'Cut tool', desc: 'Choose Cut, then tap a wall to make a door, window, round or custom opening. It is a real hole in the geometry, with proper inner edges, so it also appears in SketchUp. Openings snap to the grid and to the middle of the wall.' },
+    { tag: 'NEW', icon: 'move3d', title: 'Edit openings easily', desc: 'Drag an opening to slide it along the wall and the hole moves as you drag. Type its width, height, height from the floor or distance from the left, or delete it. Undo and redo work for every change, and a new wall thickness re-cuts all of its openings.' },
+    { tag: 'NEW', icon: 'stamp', title: 'Doors, windows and glass in one tap', desc: 'Pick what goes into the opening: a door, window, glass pane, frameless glass door, double glass door, sliding door, glass storefront or round window. It fits the opening and the wall thickness, and it moves when the opening moves.' },
+    { tag: 'NEW', icon: 'layers', title: 'Split wall', desc: 'In the Cut tool, choose Split wall and tap where the wall should come apart. Walls drawn in Strova become two editable walls, and their openings stay on the correct side. Imported walls are split cleanly, with closed ends.' },
+    { tag: 'NEW', icon: 'sun', title: 'Glass materials', desc: 'New glass materials: extra clear, satin frosted, smoked, bronze, blue and green tinted, reflective and gold reflective. Glass now catches real reflections. Use Material Studio to change its transparency, roughness and reflection.' },
+    { tag: 'NEW', icon: 'wand', title: 'Glass presets', desc: 'Glass storefront, frameless single and double glass doors, frameless sliding door, frameless glass partition, office partition with a door, glass pane, and a parametric door. In Shop › Displays you will also find a glass display cabinet, a glass counter, a showcase on a plinth and a wall glass cabinet. Glass thickness can be edited.' },
+    { tag: 'NOTE', icon: 'import', title: 'Imported walls', desc: 'Walls imported from SketchUp can be cut too, including single-face walls. Those cuts are permanent, so use Undo to remove one. Openings in walls drawn in Strova stay editable.' },
+  ] },
   { version: '3.0', date: '2026-12-12', tagline: 'Plan rooms, walk through them, dress them in your own materials and turn them into drawings.', items: [
     { tag: 'NEW', icon: 'brush', title: 'Fine Art brushes', desc: 'A new Fine Art set with 14 brushes: Acrylic Heavy Body and Glaze, Oil Impasto, Filbert and Blender, Dry Brush, Gouache Flat, Soft Pastel, Oil Pastel, Pastel Blending Stump, Alcohol and Chisel Marker, Brush Pen and Vine Charcoal. Each one reacts to Apple Pencil pressure and tilt, shows paper or canvas grain and blends wet paint.' },
     { tag: 'NEW', icon: 'wand', title: 'Smart Fill', desc: 'Tap the Fill tool again to choose Smart Fill. It closes small, medium or large gaps in your line art, so colour no longer leaks out, then fills right up to the lines without crossing them. Choose a tolerance too.' },

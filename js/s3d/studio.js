@@ -19,6 +19,7 @@ import { installEasy } from './easy.js';
 import { installPlan } from './plan.js';
 import { installMatStudio } from './matstudio.js';
 import { installLineArt } from './lineart.js';
+import { installCut } from './cut.js';
 
 const ICON = {
   select: 'M6 3l12 9-6 1 3.5 7-2.5 1-3.5-7L6 18z',
@@ -28,6 +29,7 @@ const ICON = {
   pushpull: 'M12 2l5 5h-3.5v6h-3V7H7zM4 14h16v7H4zm2 2v3h12v-3z',
   rect: 'M3 5h18v14H3zm2 2v10h14V7z',
   walls: 'M3 3h18v18H3V3zm2 2v14h6v-4h2v4h6V5h-6v6h-2V5z',
+  cut: 'M2 4h20v16H2V4zm2 2v12h4v-8h5v8h7V6H4zm11 3h3v3h-3V9z',
   tape: 'M2 8h20v8H2zm2 2v4h16v-4h-2v2h-1.5v-2h-2v3h-1.5v-3h-2v2h-1.5v-2h-2v3H6v-3z',
   paint: 'M16.5 3.5 21 8l-9 9-6-6zM5 13l6 6-4 2-4-4zm14 2s2 2.6 2 4a2 2 0 0 1-4 0c0-1.4 2-4 2-4z',
   orbit: 'M12 5c5 0 9 3.1 9 7s-4 7-9 7-9-3.1-9-7 4-7 9-7zm0 2c-3.9 0-7 2.2-7 5s3.1 5 7 5 7-2.2 7-5-3.1-5-7-5zm0 2.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z',
@@ -45,6 +47,7 @@ const TOOLS = [
   ['scale', 'Scale', 'S', 'Drag a handle to resize along that axis, or the centre to resize evenly.'],
   ['pushpull', 'Push/Pull', 'P', 'Drag any flat face to push or pull it, the way SketchUp does. Tap a face to repeat the last distance.'],
   ['walls', 'Walls', 'W', 'Floor plan: tap corner after corner to draw walls. Tap the first corner to close the room and add a floor.'],
+  ['cut', 'Cut', 'C', 'Tap a wall to cut a door, window or round opening (real geometry). Drag an opening to move it, type sizes in the panel, or pick Split wall.'],
   ['rect', 'Rectangle', 'R', 'Drag on the ground or on a face to draw a rectangle, then Push/Pull it into a solid.'],
   ['tape', 'Measure', 'T', 'Tap two points to measure the distance between them (it snaps to corners).'],
   ['paint', 'Paint', 'B', 'Pick a material in Add › Materials, then tap parts to paint them.'],
@@ -94,7 +97,7 @@ export class Studio3D {
       if (v) this.viewBtn(v);
       if (ws === 'draw') this.app.showProjects('draw');
     });
-    this.initEasy(); this.initPlan();
+    this.initEasy(); this.initPlan(); this.initCut();
     this.q('.s3-file').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) this.importFile(f); });
     this.onKey = this.onKey.bind(this);
   }
@@ -974,7 +977,7 @@ export class Studio3D {
       ${one ? `<h4>Rotation</h4><div class="s3-row3">${num('RX', o.rotation.x / DEG, '°', 1)}${num('RY', o.rotation.y / DEG, '°', 1)}${num('RZ', o.rotation.z / DEG, '°', 1)}</div>` : ''}
       <h4>Size <small>(world)</small></h4><div class="s3-row3">${num('W', size.x)}${num('H', size.y)}${num('D', size.z)}</div>
       ${sh ? `<h4>${sh.name} settings</h4><div class="s3-row3">${Object.entries(o.userData.shape.p).map(([k, v]) => num(PARAM_LABELS[k] || k, v, k === 'n' ? '' : 'm', k === 'n' ? 1 : .01).replace(`data-f="${PARAM_LABELS[k] || k}"`, `data-p="${k}"`)).join('')}</div>` : ''}
-      ${pre ? `<h4>Dimensions <small>rebuilds the model to size</small></h4><div class="s3-row3">${Object.entries(o.userData.shape.p).map(([k, v]) => { const L = { w: 'Width', h: 'Height', d: 'Depth', ...EXTRA_LABELS }[k] || PARAM_LABELS[k] || k; const deg = /^(al|ar|sa|el|ll|lr|kl|kr|ln|tw)$/.test(k); return num(L, v, k === 'n' ? '' : deg ? '°' : 'm', k === 'n' ? 1 : deg ? 5 : .01).replace(`data-f="${L}"`, `data-pp="${k}"`); }).join('')}</div>` : ''}
+      ${pre ? `<h4>Dimensions <small>rebuilds the model to size</small></h4><div class="s3-row3">${Object.entries(o.userData.shape.p).map(([k, v]) => { const L = { w: 'Width', h: 'Height', d: 'Depth', ...EXTRA_LABELS }[k] || PARAM_LABELS[k] || k; const deg = /^(al|ar|sa|el|ll|lr|kl|kr|ln|tw)$/.test(k); return num(L, v, k === 'n' ? '' : deg ? '°' : 'm', k === 'n' ? 1 : deg ? 5 : k === 't' ? .001 : .01).replace(`data-f="${L}"`, `data-pp="${k}"`); }).join('')}</div>` : ''}
       <h4>Material</h4><div class="s3-matlist">${[...mats.keys()].slice(0, 12).map((m) => `<span class="s3-chip"><i style="background:${this.mats.desc(m).color || '#ccc'}"></i>${esc(this.mats.desc(m).name || m)}</span>`).join('')}${mats.size > 12 ? `<span class="s3-chip">+${mats.size - 12} more</span>` : ''}</div>
       <p class="s3-tip">Change it from Add › Materials (tap a swatch) or with the Paint tool.</p>
       <h4>Arrange</h4><div class="s3-btns">
@@ -1063,3 +1066,4 @@ installEasy(Studio3D);
 installPlan(Studio3D);
 installMatStudio(Studio3D);
 installLineArt(Studio3D);
+installCut(Studio3D);
